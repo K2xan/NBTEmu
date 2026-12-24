@@ -70,6 +70,7 @@ if (wv) {
     const m = e.data;
     if (m.t === 'gl') { glQueue.push(m); glPump(); return; }
     if (m.t === 'serial') { const s = atob(m.b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); serAdd(m.unit, m.dir, b); return; }
+    if (m.t === 'nav') { navEnd(m.code); return; }
     if (m.t === 'hud') { HUD.feedB64(m.b64, m.tx); return; }
     if (m.t === 'hudreset') { HUD.reset(); return; }
     if (m.t === 'glreset') { glQueue.push({ reset: true }); glPump(); return; }
@@ -291,7 +292,21 @@ KOMBI.attach($('icView'), $('hudView'));
 KOMBI.onstate = s => { $('icState').textContent = s.state ? `BMW 6WB software running · ${s.fps} fps` : 'cluster software not running'; };
 seg('icSeg', v => { $('icCard').dataset.show = v; });
 seg('simSel', v => { CAR.s.sel = v; }); seg('simMode', v => { CAR.s.mode = v; });
-$('simAuto').addEventListener('click', () => { const s = CAR.s; s.auto = !s.auto; if (s.auto) { s.on = true; s.sel = 'D'; $('simEngine').textContent = 'Engine off'; document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === 'D')); } else { s.cruise = 0; $('simLimit').value = String(s.limit); }
+/* directions of the sample route -> nbt-aacp on the head unit, once a second, as its phone session would write them (NbtHost.cs, tools/mods/nav_guest.sh) */
+let navTimer = 0;
+const NAV_HINT = $('navInfo').textContent;
+const navSend = () => { post('nav ' + btoa(NAV.state())); const [d, u] = NAV.dist(); $('navInfo').textContent = `${d} ${u === 1 ? 'm' : 'km'}: ${NAV.step().road}`; };
+function navSet(on) {
+  if (on === !!navTimer) return;
+  if (on) { NAV.reset(); navTimer = setInterval(navSend, 1000); navSend(); } else { clearInterval(navTimer); navTimer = 0; post('nav-stop'); $('navInfo').textContent = NAV_HINT; }
+  $('simNav').classList.toggle('on', on);
+}
+function navEnd(code) {                 // the connection ended by itself
+  if (!navTimer) return; navSet(false);
+  $('navInfo').textContent = code === 3 ? 'nbt-aacp is not running on the head unit. Install it first (README, "Installing a mod").' : 'No connection to the head unit for the directions. Wait until iDrive is up and try again.';
+}
+$('simNav').addEventListener('click', () => navSet(!navTimer));
+$('simAuto').addEventListener('click', () => { const s = CAR.s; s.auto = !s.auto; NAV.reset(); navSet(s.auto); if (s.auto) { s.on = true; s.sel = 'D'; $('simEngine').textContent = 'Engine off'; document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === 'D')); } else { s.cruise = 0; $('simLimit').value = String(s.limit); }
   $('simAuto').textContent = s.auto ? 'Stop demo drive' : 'Start demo drive'; $('simCruise').value = 0; $('simCruiseV').textContent = 'off'; });
 $('simEngine').addEventListener('click', () => { CAR.s.on = !CAR.s.on; $('simEngine').textContent = CAR.s.on ? 'Engine off' : 'Engine on'; });
 $('simCruise').addEventListener('input', e => { CAR.s.cruise = CAR.s.auto ? CAR.s.cruise : +e.target.value; $('simCruiseV').textContent = +e.target.value ? e.target.value + ' km/h' : 'off'; });

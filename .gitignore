@@ -46,6 +46,7 @@
 !/tools/mods/
 /tools/mods/*
 !/tools/mods/navsim.py
+!/tools/mods/nav_guest.sh
 !/tools/kombi/
 !/tools/qsys/
 /tools/qsys/*

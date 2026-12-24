@@ -17,30 +17,14 @@ lanes = shape + h (take) or o (other), left to right; shape 1 straight, 4 left, 
 import argparse, json, os, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DIR = "/fs/ram3/nbt-aa-native"
 SAMPLE = [
     {"type": 7, "road": "Station Road", "m": 350, "lanes": "4h,1o"},
     {"type": 34, "road": "Ring Road", "m": 420, "angle": 90},
     {"type": 8, "road": "Church Street", "m": 300, "lanes": "1o,5h"},
     {"type": 39, "road": "Market Square", "m": 250},
 ]
-# runs on the head unit: collects lines, a line with a dot puts them in place in one go (as aacp does). aacp's phone
-# service (native_service) reports "no phone" several times a second, which hides the directions: it is paused meanwhile
-# and resumed at the end, also when the connection breaks (then the input ends too).
-GUEST = r"""
-cd %s || { echo "aacp is not running on the head unit" >&2; exit 1; }
-trap '' HUP PIPE
-slay -f -s SIGSTOP native_service >/dev/null 2>&1
-: > nav.sim
-while read -r l; do
-  if [ "$l" = . ]; then
-    mv -f nav.sim nav.state; : > nav.sim
-    echo "state=running" > /fs/ram3/nbt-aa-state
-  else echo "$l" >> nav.sim; fi
-done
-rm -f nav.sim nav.state
-slay -f -s SIGCONT native_service >/dev/null 2>&1
-""" % DIR
+with open(os.path.join(ROOT, "tools", "mods", "nav_guest.sh"), encoding="ascii") as _f:
+    GUEST = _f.read()       # runs on the head unit
 
 
 def shown(m):

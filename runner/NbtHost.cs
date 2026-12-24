@@ -44,7 +44,7 @@ public class NbtHost : Form {
         try { Icon = Icon.ExtractAssociatedIcon(Path.Combine(root, "runner", "ui", "nbtemu.ico")); } catch { }
         Controls.Add(web);
         Load += async (s, e) => await InitWeb();
-        FormClosing += (s, e) => { closing = true; audio.Stop(); try { if (!qemu.HasExited) qemu.Kill(); } catch { } };
+        FormClosing += (s, e) => { closing = true; NavStop(); audio.Stop(); try { if (!qemu.HasExited) qemu.Kill(); } catch { } };
         statusTimer.Tick += (s, e) => PostStatus(); statusTimer.Start();
         var t = new Thread(FrameWatcher) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "frames" }; t.Start();
         var tg = new Thread(GlWatcher) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "glstream" }; tg.Start();
@@ -237,6 +237,8 @@ public class NbtHost : Form {
             case "usb-auto": usb.Auto = arg == "1"; break;
             case "aux": SetAux(arg); break;
             case "mute": audio.Muted = arg == "1"; break;
+            case "nav": try { NavSend(Convert.FromBase64String(arg)); } catch (FormatException) { } break;
+            case "nav-stop": NavStop(); break;
             case "stop": Close(); break;
             case "fullscreen": ToggleFullscreen(); break;
             case "open-folder": try { Process.Start("explorer.exe", live); } catch { } break;
@@ -249,6 +251,27 @@ public class NbtHost : Form {
             case "log": PostJson(new Dictionary<string, object> { { "t", "log" }, { "text", Tail(Path.Combine(live, "console.log"), 400) } }); break;
         }
     }
+    /* ---- directions for nbt-aacp: one SSH session runs tools/mods/nav_guest.sh, every block of lines + "." is one update ---- */
+    Process nav; readonly object navLock = new object();
+    void NavSend(byte[] block) {
+        lock (navLock) {
+            if (nav == null) {
+                try {
+                    string ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", "ssh.exe");
+                    string guest = File.ReadAllText(Path.Combine(root, "tools", "mods", "nav_guest.sh")).Replace("\r", "").Replace("\"", "\\\"");
+                    var p = new Process { EnableRaisingEvents = true, StartInfo = new ProcessStartInfo(File.Exists(ssh) ? ssh : "ssh", "-q -o BatchMode=yes -o ConnectTimeout=10 -F runner/ssh/config nbt \"" + guest + "\"")
+                        { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true } };
+                    p.Exited += (s, e) => {
+                        bool mine; lock (navLock) { mine = nav == p; if (mine) nav = null; }
+                        if (mine) PostUi("{\"t\":\"nav\",\"code\":" + p.ExitCode + "}");       // ended by itself; 3 = aacp is not running
+                    };
+                    p.Start(); nav = p;
+                } catch (Exception e) { AppendLog("directions: " + e.Message); PostUi("{\"t\":\"nav\",\"code\":255}"); return; }
+            }
+            try { var o = nav.StandardInput.BaseStream; o.Write(block, 0, block.Length); o.Write(new byte[] { 10, 46, 10 }, 0, 3); o.Flush(); } catch (IOException) { }
+        }
+    }
+    void NavStop() { lock (navLock) { var p = nav; nav = null; if (p != null) try { p.StandardInput.BaseStream.Close(); } catch (IOException) { } } }   // end of input: the head unit cleans up
     void SetAux(string mode) {
         if (mode == "wav") {
             using (var d = new OpenFileDialog { Title = "Audio for the AUX input", Filter = "WAV files (*.wav)|*.wav|All files|*.*" })

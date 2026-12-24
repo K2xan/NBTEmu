@@ -9,7 +9,7 @@ emu/src/*.c emu/src/*.h emu/make_extra.sh emu/cars/f11.txt boot/stub.elf
 runner/live.ps1 runner/NbtHost.cs runner/NbtUsb.cs runner/NbtLive.cs runner/ui/* runner/ssh/config
 tools/swfl.py tools/lzo.py tools/extract.py tools/build/build.py tools/build/ifs.py tools/build/lzo.py tools/build/img_shell.py tools/build/stub.S tools/build/stub.ld
 tools/emu/gen_starter_cfg.py tools/emu/mkcoding.py tools/emu/mklive.py tools/emu/nfx.py tools/emu/shaderdb.py tools/emu/shadertable.py tools/emu/fa2profile.py
-tools/dsi/mksync.py tools/mods/navsim.py tools/kombi/*.py tools/kombi/*.c tools/qsys/qgcc tools/qsys/start.c tools/setup/*.py tools/setup/*.c tools/setup/*.cs tests/live.sh tests/install.sh
+tools/dsi/mksync.py tools/mods/navsim.py tools/mods/nav_guest.sh tools/kombi/*.py tools/kombi/*.c tools/qsys/qgcc tools/qsys/start.c tools/setup/*.py tools/setup/*.c tools/setup/*.cs tests/live.sh tests/install.sh
 graphics/sgl/*.c graphics/sgl/*.h graphics/sgl/*.py graphics/sgl/*.sh graphics/sgl/include/** graphics/src/*.c graphics/src/*.h'''.split()
 NOT = {'graphics/sgl/sgl_shaders.c', 'runner/ui/hudtest.html'}
 # text files of the boot image that are ours (in the repo) and our compiled programs (only in the ready-to-use folder)

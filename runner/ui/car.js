@@ -1,23 +1,50 @@
 /* Simulated car for the instrument cluster and head-up display.
  *   CAR   throttle/brake or cruise target -> speed, gear, rpm, fuel, temperatures (kombi.js turns these into signals)
+ *   NAV   sample route: the demo drive follows it, and its directions can go to nbt-aacp on the head unit (see app.js)
  *   KI    decoder of the head unit's cluster list (CStbKombiMiscFkts, MOST FBlock CA.00: C01 info, C02 content, C03 position) */
 'use strict';
+
+/* the sample route: type = Android's Maneuver TYPE_* number, m = length of the leg, v = its speed limit, turn = speed at its end (km/h),
+ * lanes = shape + h (take) or o (other), as in tools/mods/navsim.py */
+const NAV = (() => {
+  const ROUTE = [
+    { type: 7, road: 'Station Road', m: 350, lanes: '4h,1o', v: 50, turn: 25 },
+    { type: 34, road: 'Ring Road', m: 500, angle: 90, v: 70, turn: 30 },
+    { type: 4, road: 'North Road', m: 900, lanes: '1o,1h', v: 100, turn: 95 },
+    { type: 8, road: 'Church Street', m: 2000, lanes: '1o,5h', v: 130, turn: 40 },
+    { type: 39, road: 'Market Square', m: 600, v: 50, turn: 0 }];
+  let i = 0, left = ROUTE[0].m, wait = 0, seq = 0;
+  const step = () => ROUTE[i];
+  function reset() { i = 0; left = ROUTE[0].m; wait = 0; }
+  function move(m, dt) {                                    // called with every metre the car drives
+    if (wait > 0) { wait -= dt; if (wait <= 0) reset(); return; }
+    left -= m;
+    if (left > (step().turn ? 0 : 4)) return;
+    if (i + 1 < ROUTE.length) { i++; left += ROUTE[i].m; } else { left = 0; wait = 8; }     // arrived: a pause, then again from the start
+  }
+  const target = () => wait > 0 ? 0 : Math.min(step().v, Math.sqrt(step().turn ** 2 + 2 * 1.4 * Math.max(0, left - 2) * 12.96));   // demo drive: brake in time for the turn
+  function dist() {                                         // the way Google Maps rounds it; unit 1 = m, 2 = km
+    if (left >= 1000) return [(left / 1000).toFixed(1), 2];
+    const r = left >= 300 ? 50 : 10; return [String(Math.floor(left / r) * r), 1];
+  }
+  function state() {                                        // aacp's nav.state file
+    const s = step(), n = ROUTE[i + 1], [txt, unit] = dist();
+    return [`seq=${++seq}`, 'status=1', `type=${s.type}`, `angle=${s.angle || 0}`, `has_angle=${s.angle === undefined ? 0 : 1}`, `dist_m=${Math.floor(left)}`,
+      `dist_text=${txt}`, `unit=${unit}`, `road=${s.road}`, `type2=${n ? n.type : -1}`, `road2=${n ? n.road : ''}`, `lanes=${s.lanes || ''}`].join('\n');
+  }
+  return { step, reset, move, target, state, dist, get left() { return left; } };
+})();
 
 const CAR = (() => {
   const RATIO = [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], FINAL = 2.81, CIRC = 2.05, IDLE = 720;
   const s = { on: true, speed: 0, rpm: IDLE, gear: 1, sel: 'D', throttle: 0, brake: 0, cruise: 0, auto: false, fuel: 0.62, oil: 60, odo: 123456, trip: 0,
               avg: 6.4, limit: 0, mode: 'comfort', left: false, right: false, high: false, outside: 8, hudOn: true, t: 0, power: 0 };   // power: -1 full braking .. 1 full throttle
-  let autoT = 0, shiftT = 0;
-  // demo drive: [seconds, target speed, speed limit]
-  const ROUTE = [[6, 0, 50], [16, 50, 50], [10, 30, 30], [14, 70, 70], [20, 100, 100], [24, 130, 130], [12, 80, 80], [12, 50, 50], [10, 0, 50]];
+  let shiftT = 0;
   const rpmAt = (v, g) => v / 3.6 / CIRC * 60 * RATIO[g - 1] * FINAL;
   function step(dt) {
     s.t += dt;
     if (!s.on) { s.rpm += (0 - s.rpm) * Math.min(1, dt * 5); s.speed = Math.max(0, s.speed - 12 * dt); s.throttle = 0; return; }
-    if (s.auto) {
-      autoT += dt; let t = autoT % ROUTE.reduce((a, r) => a + r[0], 0);
-      for (const r of ROUTE) { if (t < r[0]) { s.cruise = r[1]; s.limit = r[2]; break; } t -= r[0]; }
-    }
+    if (s.auto) { s.cruise = NAV.target(); s.limit = NAV.step().v; }
     let thr = s.throttle, brk = s.brake;
     if ((s.cruise > 0 || s.auto) && !thr && !brk) { const e = s.cruise - s.speed; thr = Math.max(0, Math.min(1, e * 0.12 + s.speed / 420)); brk = e < -2 ? Math.min(0.5, -e * 0.03) : 0; }
     if (s.sel !== 'D') thr = s.sel === 'R' && s.speed < 25 ? thr * 0.4 : 0;
@@ -36,7 +63,7 @@ const CAR = (() => {
     const target = Math.max(IDLE + (s.sel === 'D' ? thr * 500 : s.throttle * 3200), drive ? rpmAt(s.speed, s.gear) : 0);
     s.rpm += (Math.min(5400, target) - s.rpm) * Math.min(1, dt * 9);
     s.oil += ((92 + thr * 14) - s.oil) * dt * 0.02;
-    const km = s.speed / 3600 * dt; s.odo += km; s.trip += km;
+    const km = s.speed / 3600 * dt; s.odo += km; s.trip += km; if (s.sel !== 'R') NAV.move(km * 1000, dt);
     s.fuel = Math.max(0, s.fuel - km * s.avg / 100 / 70);
     if (s.speed > 5) s.avg += ((3.2 + thr * 14) - s.avg) * dt * 0.01;
   }

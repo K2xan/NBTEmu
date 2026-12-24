@@ -50,7 +50,8 @@ Then:
 |---|---|
 | iDrive screen, controller, menus | yes |
 | 6WB cluster and head-up display | yes: speed, revs, gear, warnings, lists from the head unit |
-| Simulated driving | yes, in the window |
+| Simulated driving | yes, in the window. *Start demo drive* follows a sample route |
+| Turn directions in the cluster | yes, with [nbt-aacp](https://github.com/valinet/nbt-aacp) installed; no phone needed |
 | Steering-wheel roller (lists on the HUD) | yes, if iDrive has a list for the current source. There is no radio reception, so use *Go to saved stations* first |
 | USB sticks | partly: iDrive shows the stick about 1.5 minutes after the start, but music does not play yet |
 | AUX | not tested in the current version |
@@ -75,8 +76,11 @@ The port only listens on your own PC. The emulated head unit itself can reach yo
 
 ### Directions in the cluster without a phone
 
-With [nbt-aacp](https://github.com/valinet/nbt-aacp) installed, this drives a sample route: arrow, street, distance and lanes appear on the 6WB, drawn by the mod itself.
-The window must be running. From the NBTemu folder:
+With [nbt-aacp](https://github.com/valinet/nbt-aacp) installed, open **Cluster / HUD** in the window and press **Start demo drive**. The car follows a sample route and
+slows down for the turns; arrow, street, distance and lanes appear on the 6WB, drawn by the mod itself. The distance follows the car's speed. To drive yourself, press
+only **Route directions** and use the throttle, the brake or *Hold speed*.
+
+For your own route or a fixed picture there is also a command. The window must be running and *Route directions* off. From the NBTemu folder:
 
 ```
 python\python.exe tools\mods\navsim.py
