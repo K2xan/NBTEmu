@@ -10,7 +10,6 @@ Develop and test head unit mods at your desk instead of in the car.
 - **Made for mods.** Log in to the head unit over SSH and install your mod the way you would in the car. The turn arrow above is drawn by [nbt-aacp](https://github.com/valinet/nbt-aacp), unchanged.
 - **Simple to set up.** Choose your psdzdata folder and press one button.
 
-**No BMW files are included.** You need your own psdzdata folder. The setup reads what it needs from it; nothing is uploaded, and your folder is not changed.
 
 | Eco Pro, Comfort and Sport on the 6WB |
 |---|
