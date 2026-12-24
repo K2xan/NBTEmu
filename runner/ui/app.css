@@ -121,7 +121,7 @@ body.full .display { flex: 1; display: grid; place-items: center; padding: 0; ba
 .hudlog { max-height: 260px; font-size: 11px; }
 .ic-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .icview, .hudview { display: block; width: 100%; border-radius: 10px; background: #000; }
-.icview { aspect-ratio: 1280 / 480; box-shadow: 0 0 0 2px #2b2b30, 0 10px 30px #0009; } .hudview { aspect-ratio: 2 / 1; width: 45%; margin: 0 auto; }
+.icview { aspect-ratio: 1280 / 480; box-shadow: 0 0 0 2px #2b2b30, 0 10px 30px #0009; } .hudview { aspect-ratio: 2 / 1; width: 45%; margin: 0 auto; overflow: hidden; } .hudview canvas { display: block; width: 100%; height: 100%; }
 .ic-card[data-show="off"] .ic-body, .ic-card[data-show="ic"] .hudview, .ic-card[data-show="hud"] .icview { display: none; }
 .simr { display: flex; align-items: center; gap: 8px; font-size: 13px; } .simr input[type=range] { accent-color: var(--accent2); }
 .btn.on { background: var(--accent); border-color: var(--accent2); color: #fff; } #pane-hud .row { flex-wrap: wrap; } #pane-hud .seg.wide { margin-top: 8px; }

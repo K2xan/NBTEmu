@@ -17,7 +17,4 @@
 62 pTerminalState_TerminalState 0f
 64 pStNightMode_StNightMode 00
 80 CC_ICM_QL_V_VEH 00000000
-55 pPiaHudSelection_PiaHudSelection 7fff
-55 pPiaKombiSelection_PiaKombiSelection ffff
 70 pATempData_ATempData 005a00
-300 pHeadUpDisplay_MOST_AdjustHUDState 000000

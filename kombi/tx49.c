@@ -55,6 +55,9 @@ static u32 dev_read(u32 a, int n) {
     case 0xff1fd500: g->v = irq_cur(); if (g->v && pulse[g->v >> 2]) { irq(g->v >> 2, 0); pulse[g->v >> 2] = 0; } break;
     case 0xff1fca38: case 0xff1fca78: case 0xff1fcab8: case 0xff1fcaf8: case 0xff1fcb38: case 0xff1fcb78: g->v = tmr_count((a - 0xff1fca00) >> 6); break;
     case 0xff1fe910: case 0xff1fea10: g->v = 0x100; break;
+    case 0xff1ff438: { static u32 f; u8 *q = host(((u32)r[29] + 32) & 0x1fffffff); u32 ra = 0; if (!f) f = symaddr("sysSupportedHUDTypeGet"); if (q) memcpy(&ra, q, 4); if (ra - f >= 0x80) g->v |= 0x200; break; }
+        /* board option "head-up display fitted": yes for the HUD settings of iDrive (sysGetHUDoption called by HudTerminal), no for the driver of the
+         * HUD unit (called by sysSupportedHUDTypeGet), which would wait for that unit and keep the picture dark; ipc.h answers in its place */
     case 0xff006078: g->v |= 0x1000; break;                                /* MEP firmware running */
     case 0xff1fdc58: g->v = reg(0xff1fdc50)->v & 0xc0; break;                /* CAN: config/sleep request -> acknowledged */
     }

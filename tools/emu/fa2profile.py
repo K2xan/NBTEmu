@@ -40,9 +40,13 @@ RULES = {
     '6AM': ('Real Time Traffic Information', [('NAVI_TRAFFIC_INFO_MAP', 'aktiv')]),
     '610': ('Head-Up Display', [('HUD_GENERATION', 'apix'), ('HUD_ACTIVATION', 'aktiv'), ('HUD_POSITION', 'aktiv'),
             ('HUD_ROTATION', 'aktiv'), ('HUD_ENTERTAINMENTLIST', 'aktiv'), ('HUD_DISTANCE_INFO', 'aktiv'),
-            ('NAVI_HUD_AVAILABLE', 'aktiv'), ('COMINGSTREET_KOMBI_HUD', 'aktiv'), ('JUNCTION_VIEW_HUD', 'aktiv')]),
-    '6WB': ('instrument cluster with extended contents', [('GUIDING_KOMBI_HUD', 'l6_kombi_hud')]),
-    '8TH': ('Speed Limit Info', [('HUD_VZA', 'aktiv'), ('SLI_NAVI_DISPLAY', 'aktiv')]),
+            ('NAVI_HUD_AVAILABLE', 'aktiv'), ('COMINGSTREET_KOMBI_HUD', 'aktiv'), ('JUNCTION_VIEW_HUD', 'aktiv'),
+            ('HEADUP_DISPLAY', 'aktiv')]),      # = the page Settings > Head-up display
+    '6WB': ('instrument cluster with extended contents', [('GUIDING_KOMBI_HUD', 'l6_kombi_hud'),
+            # the page Settings > Instr. cluster display and its entries
+            ('SETTINGS_INFO_DISPLAY', 'aktiv'), ('LOUPE_TACHO_KOMBI', 'aktiv'), ('DRIVE_MODE_KOMBI', 'aktiv'),
+            ('CALMING_KOMBI', 'aktiv'), ('MFID_KOMBI_VARIANT', 'aktiv'), ('KOMBIGUIDING_SCHALTBAR', 'aktiv')]),
+    '8TH': ('Speed Limit Info', [('HUD_VZA', 'aktiv'), ('SLI_NAVI_DISPLAY', 'aktiv'), ('SPEEDLIMIT_INFO', 'aktiv')]),
     '5DF': ('Active Cruise Control with Stop&Go', [('ACC_SGN', 'aktiv'), ('HUD_SPEEDCONTROL', 'aktiv')]),
     '6NS': ('enhanced telephony with USB', [('PHONE_TYPE', 'internal_phone'), ('BT_MODUL_ON_OFF', 'aktiv'),
             ('TWO_PHONES_PARALLEL', 'aktiv'), ('CE_DEVICE_SPEECH_RECOGNITION', 'aktiv'),

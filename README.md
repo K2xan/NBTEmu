@@ -53,6 +53,7 @@ Then:
 | Equipment of the car | selectable: ACC, lane assist, collision warning, night vision, start/stop, shift lights, road signs, HUD and more; petrol or diesel; nine body styles; driving modes; BMW or M50d welcome picture |
 | Simulated driving | yes, in the window. *Start demo drive* follows a sample route |
 | Turn directions in the cluster | yes, with [nbt-aacp](https://github.com/valinet/nbt-aacp) installed; no phone needed |
+| iDrive settings of the cluster and the HUD (*Settings > Instr. cluster display* and *Head-up display*) | yes, saved over a restart. The brightness follows the slider only roughly |
 | Steering-wheel roller (lists on the HUD) | yes, if iDrive has a list for the current source. There is no radio reception, so use *Go to saved stations* first |
 | USB sticks | partly: iDrive shows the stick about 1.5 minutes after the start, but music does not play yet |
 | AUX | not tested in the current version |

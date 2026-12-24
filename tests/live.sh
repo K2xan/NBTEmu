@@ -19,7 +19,7 @@ export HB_ASSERTION_BACKTRACE_DIR=/var/dump HB_ASSERTION_BACKTRACE_MAX=50 HB_ENA
 mkdir -p /var/dump /var/opt/hmi/data/rw /var/opt/sys/persistence/early /var/opt/sys/persistence/normal
 # starter.cfg.emu names the nav domain config NavigationEceUsa.cfg.emu (st_nav links a traced copy there): stock here
 ln -sP /opt/nav/eceusa/bin/NavigationEceUsa.cfg /opt/nav/eceusa/bin/NavigationEceUsa.cfg.emu
-export EMU_JACINTO_LOG=/fs/sda1/jacinto.log EMU_FRAMEDUMP=0 EMU_LIVE=1 EMU_MOSTINJ=1 EMU_MOST_REG=0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101 EMU_JACINTO_REG=0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101 EMU_CCS_SETTLE_MS=400 EMU_KOMBI=1
+export EMU_JACINTO_LOG=/fs/sda1/jacinto.log EMU_FRAMEDUMP=0 EMU_LIVE=1 EMU_MOSTINJ=1 EMU_MOST_REG=0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101,0100:0500 EMU_JACINTO_REG=0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101,0100:0500 EMU_CCS_SETTLE_MS=400 EMU_KOMBI=1
 # GPU rendering: the HMI's GL calls are streamed to the live window and drawn with WebGL (graphics/sgl/sgl_remote.c);
 # set SGL_REMOTE=0 here to go back to the software renderer
 export SGL_REMOTE=HmiMain3D
@@ -39,7 +39,7 @@ waitfor /dev/ser9 5
 waitfor /dev/hd1 20
 /boot/bin/emu-live /dev/hd1 /dev/ser9 &
 # MOST setup: register the controller in most-bl, then ignition/power mode 5 (HMI accepts input from then on)
-( sleep 38; echo "REG 2003:D102,2002:1001,2002:CF01,2002:D126,0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101" >> /dev/shmem/emu-most-in
+( sleep 38; echo "REG 2003:D102,2002:1001,2002:CF01,2002:D126,0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101,0100:0500" >> /dev/shmem/emu-most-in
   sleep 2; echo "POWER 3" >> /dev/shmem/emu-sipc-in ) &
 # the list of the HMI (CA.00 C01 info, C02 content, C03 position) is subscribed by the cluster itself (kombi/, through the window)
 ( waitfor /srv/servicebroker 120; /boot/bin/emu-dsi ) &

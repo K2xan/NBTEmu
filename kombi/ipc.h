@@ -6,7 +6,7 @@
  * "ring" = list of FBlocks on the MOST ring, "most" = one MOST message. */
 #define SCRATCH 0x1b000000u
 static const char *opt_S; static int opt_i;
-static u32 a_send, a_get, a_tx, a_rx, a_mgr, a_tab; static u64 save_ra, save_a0; static int inj;
+static u32 a_send, a_get, a_tx, a_rx, a_mgr, a_warp, a_tab; static u64 save_ra, save_a0; static int inj;
 struct ev { u64 at; int kind, id, len; u8 d[256]; }; static struct ev evq[4096]; static int evh, evt;
 /* the queue stays sorted by time, so the handshake replies overtake later signals */
 static void ev_add(u64 at, int kind, int id, const u8 *d, int len) {
@@ -51,6 +51,35 @@ static int most_copy(u8 *b, u32 p, u32 n) { u32 i; if (n > 65500) n = 65500; for
 static void most_out(int k, u32 at) { static u8 b[65536]; u32 sp = r[29], op = gw(sp + 32) & 255, n = gw(sp + 40) & 0xffff, p = gw(sp + 48);
     if (k != M_SEND && p) p = gw(p); n = p ? most_copy(b + 10, p, n) : 0; b[0] = 0xff; b[1] = k == M_SEND ? 0 : k == M_LONG ? 0x10 : 0x80; b[2] = r[4] >> 8; b[3] = r[4]; b[4] = r[5]; b[5] = r[6]; b[6] = r[7] >> 4; b[7] = r[7] << 4 | op & 15; b[8] = n >> 8; b[9] = n; most_log(1, b, n + 10); }
 static void most_uplink(u32 p, u32 n) { u8 b[8]; if (n != 6) return; most_copy(b, p, 6); if (!memcmp(b, "GSSreq", 6)) { most_in((const u8 *)"GSSack", 6); most_in((const u8 *)"KSSreq", 6); } else if (!memcmp(b, "KSSack", 6)) most_boot(); }
+/* iDrive's settings for the HUD and the instrument cluster ("Settings > Head-up display / Instr. cluster display").  The firmware
+ * only passes them on; the vehicle-side controller keeps them and sends them back, which is what switches the displays.  Kept in
+ * kss.txt, so they survive a restart like in the car.  Adjustment = rotation, brightness, height: 00..7f = 0..+, 80..fe = 0..-. */
+enum { K_HUD, K_ADJ, K_KI, K_HUDREQ, K_KIREQ, K_N }; static int k_id[K_N]; static u8 k_val[3][3];
+static const char *k_out[K_N] = { "pHudSelection_HudSelection_ui16", "pHudAdjustment_HudAdjustment", "pKombiSelection_KombiSelection_ui16", "pRequestHudSelection_HudSelectionSender", "pRequestKombiSelection_KombiSelectionSenderId_ui16" };
+static const char *k_in[K_N] = { "pPiaHudSelection_PiaHudSelection", "pHeadUpDisplay_MOST_AdjustHUDState", "pPiaKombiSelection_PiaKombiSelection", "pPiaRequestHudSelection_PiaRequestHudSelection", "pPiaRequestKombiSelection_PiaRequestKombiSelection" };
+static void kss_sig(const char *s, const u8 *d, int n, u64 at) { int len, id = sig_find(s, &len); u8 b[8] = { 0 }; if (id < 0 || len != n) return; memcpy(b, d, n); ev_add(at, 1, id, b, n + 1); }
+/* Brightness and height come back as signals of their own (they belong to the driver profile).  The rotation comes back when the warping
+ * task has turned the picture with the correction table of the HUD unit, which is not there: we are that unit and enter the result
+ * (HudTerminal_WarpingFinished + 50: lui a0,H / lbu a0,L(a0) = the rotation it reports).  The window turns the picture instead. */
+static u8 *kss_var(const char *f, int o) { u32 a = symaddr(f), h, l; if (a < 0x80000000u) return NULL; h = gw(a + o); l = gw(a + o + 4);
+    return h >> 26 == 15 && l >> 26 == 0x24 ? host(((h << 16) + (u32)(int16_t)l) & 0x1fffffff) : NULL; }
+static void kss_rot(u8 v) { u8 *m; if ((m = kss_var("HudTerminal_WarpingFinished", 0x50))) *m = v; if ((m = kss_var("HUDHsm_DisplayActiveStatus", 0))) *m |= 2; }      /* 2 = the HUD unit is running: without it no setting is accepted */
+static void kss_send(int k, const u8 *d, int n, u64 at) { kss_sig(k_in[k], d, n, at); if (k != K_ADJ) return;
+    ev_add(at + 1, 7, 0, d, 1); kss_sig("ProfileHUDHeight_ProfileHUDHeight", d + 2, 1, at + 2); kss_sig("ProfileHUDBrightness_ProfileHUDBrightness", d + 1, 1, at + 3); }
+static void kss_load(void) { char l[80], n[60]; unsigned v[3]; int k, c; FILE *f; k_val[K_HUD][0] = k_val[K_KI][0] = 0x7f; k_val[K_HUD][1] = k_val[K_KI][1] = 0xff;      /* 7fff = everything on; ffff would be "unknown" */
+    for (k = 0; k < K_N; k++) { char b[90]; u32 a; snprintf(b, sizeof b, "PDURouter_C_%s", k_out[k]); a = symaddr(b); k_id[k] = a < 0x80000000u ? -1 : (int)(gw(a + 0x1c) & 0xffff); }          /* li a0, number */
+    if ((f = fopen("kss.txt", "r"))) { while (fgets(l, sizeof l, f)) if ((c = sscanf(l, "%59s %2x%2x%2x", n, &v[0], &v[1], &v[2])) >= 3) for (k = 0; k < 3; k++) if (!strcmp(n, k_in[k]) && c == (k == K_ADJ ? 4 : 3)) { k_val[k][0] = v[0]; k_val[k][1] = v[1]; if (c == 4) k_val[k][2] = v[2]; } fclose(f); }
+    for (k = 0; k < 3; k++) kss_send(k, k_val[k], k == K_ADJ ? 3 : 2, 56000000); }
+/* new coding with an adjustable HUD: its screen stays dark until the HUD unit reports that it runs (bit 0 = shown), after the coding */
+static void kss_unit(int id, const u8 *d) { static int ki = -2, was; int n; if (ki == -2) ki = sig_find("Blk300B_KI_Parameter_Codierdatengruppe", &n); if (id != ki || d[40] == was) return;
+    if ((was = d[40]) == 1) { ev_add(icount + 20000000, 8, 0, (const u8 *)"\0", 1); ev_add(icount + 60000000, 8, 0, (const u8 *)"\3", 1); } }
+static void kss_set(int k, const u8 *d, int n) { FILE *f; kss_send(k, d, n, icount); if (!memcmp(k_val[k], d, n)) return; memcpy(k_val[k], d, n);
+    if (!(f = fopen("kss.txt", "w"))) return; for (k = 0; k < 3; k++) fprintf(f, k == K_ADJ ? "%s %02x%02x%02x\n" : "%s %02x%02x\n", k_in[k], k_val[k][0], k_val[k][1], k_val[k][2]); fclose(f); }
+static void kss_out(int id, u32 p) { u8 b[4], d[8]; int k, n; for (k = 0; k < K_N; k++) if (k_id[k] == id) break; if (k == K_N) return; most_copy(b, p, 4);
+    if (k >= K_HUDREQ) { u8 *v = k_val[k == K_HUDREQ ? K_HUD : K_KI]; d[0] = b[1]; d[1] = b[0]; d[2] = v[0]; d[3] = v[1]; d[4] = b[2]; kss_send(k, d, k == K_HUDREQ ? 5 : 4, icount); return; }
+    n = k == K_ADJ ? 3 : 2; if (n == 3) memcpy(d, b, 3); else { d[0] = b[1]; d[1] = b[0]; } kss_set(k, d, n); }
+/* the HUD button of the window = the tick box in iDrive */
+static void kss_hud(int on) { u8 d[2] = { (k_val[K_HUD][0] & 0xbf) | (on ? 0x40 : 0), k_val[K_HUD][1] }; if (a_tab) kss_set(K_HUD, d, 2); }
 /* 0: not ours, 1: handled */
 static void ipc_ret(u64 v);
 static int most_call(u32 at) { int k, i; for (k = M_SEND; k < M_N; k++) if (at == a_m[k]) break; if (k == M_N || !at) return 0;
@@ -72,22 +101,25 @@ static int ipc_call(u32 at) {
         fprintf(stderr, "[%llu] GSS->KSS %u.%u len %u:", (unsigned long long)icount, lun, cid, len); for (i = 0; i < len && i < 24; i++) { u8 *h = host((p + i) & 0x1fffffff); fprintf(stderr, " %02x", h ? *h : 0); } fputc('\n', stderr); } seen[lun & 31][cid >> 5 & 7] |= 1u << (cid & 31);
         if (lun == 7) { u64 t = icount + 2000000; if (cid == 1) ev_add(t, 0, 11, &zero, 1); if (cid == 20) ev_add(t, 0, 21, &one, 1); { static int once, n4; if (cid == 22 && !once++) ev_add(t, 0, 10, &one, 1); if (cid != 22 && cid != 1 && cid != 20 && cid < 32 && !n4++) ev_add(t, 0, 18, &one, 1); } }
         ipc_ret(0); return 1; }
-    if (at == a_tx) { u32 id = (u32)r[4] & 0xffff, p = r[5]; if (opt_i) { char b[80]; const char *s = "?"; (void)b; fprintf(stderr, "[%llu] signal out %u: %08x %08x\n", (unsigned long long)icount, id, gw(p), gw(p + 4)); } ipc_ret(0); return 1; }
+    if (at == a_warp) { ipc_ret(0); return 1; }      /* coding "HUD adjustable": also starts the correction for the windscreen, whose table is in the HUD unit; without it the picture would stay dark */
+    if (at == a_tx) { u32 id = (u32)r[4] & 0xffff, p = r[5]; if (opt_i) { char b[80]; const char *s = "?"; (void)b; fprintf(stderr, "[%llu] signal out %u: %08x %08x\n", (unsigned long long)icount, id, gw(p), gw(p + 4)); } kss_out(id, p); ipc_ret(0); return 1; }
     if (at == a_get) {
-        if (!a_tab) { ipc_table(); can_find(); sig_load(); poke_load(); }
+        if (!a_tab) { ipc_table(); can_find(); sig_load(); kss_load(); poke_load(); }
         if (can_on && !inj && icount >= can_t) { can_t = icount + 24000000; can_gear(); }
         if (inj) { r[4] = save_a0; r[31] = save_ra; inj = 0; }
-        if (evh != evt && evq[evh].at <= icount) { struct ev *e = &evq[evh]; evh = (evh + 1) % 4096; if (e->kind == 5) { memcpy(most_reg, e->d, e->len); most_nreg = e->len; most_ring(); return 2; } if (e->kind == 6) { most_in(e->d, e->len); return 2; } memcpy(scratch, e->d, 256); save_a0 = r[4]; save_ra = r[31]; inj = 1;
+        if (evh != evt && evq[evh].at <= icount) { struct ev *e = &evq[evh]; evh = (evh + 1) % 4096; if (e->kind == 5) { memcpy(most_reg, e->d, e->len); most_nreg = e->len; most_ring(); return 2; } if (e->kind == 6) { most_in(e->d, e->len); return 2; } if (e->kind == 7) { kss_rot(e->d[0]); return 2; } memcpy(scratch, e->d, 256); save_a0 = r[4]; save_ra = r[31]; inj = 1;
             if (e->kind == 1 && e->id == id_gear) { can_on = e->d[2] >> 4 == 3 && a_can; can_g[0] = e->d[2]; can_g[1] = e->d[3]; memcpy(can_m, e->d, 11); }
+            if (e->kind == 1) kss_unit(e->id, scratch);
             if (e->kind == 2) { int i; for (i = 0; i < 8; i++) *host((a_can + i) & 0x1fffffff) = e->d[i]; r[4] = 0; pc = symaddr("can_Driver_DT_DISP_GRDT"); r[31] = (u64)(s64)(s32)a_get; npc = pc + 4; inslot = 0; return 1; }
             if (e->kind != 3) fprintf(stderr, "[%llu] KSS->GSS %s %d len %d: %02x %02x %02x %02x\n", (unsigned long long)icount, e->kind ? "signal" : "control", e->id, e->len, e->d[0], e->d[1], e->d[2], e->d[3]);
+            if (e->kind == 8) { r[4] = e->d[0]; pc = symaddr("HUDCom_SetHUDStatus"); r[31] = (u64)(s64)(s32)a_get; npc = pc + 4; inslot = 0; return 1; }
             r[4] = e->id; if (e->kind) { r[5] = (u64)(s64)(s32)(0x80000000u | SCRATCH); r[6] = e->len - 1; pc = a_rx; } else { r[5] = e->len; r[6] = (u64)(s64)(s32)(0x80000000u | SCRATCH); pc = a_mgr; }
             r[31] = (u64)(s64)(s32)a_get; npc = pc + 4; inslot = 0; return 1; }
         if (mqh != mqt && a_m[M_MSG] && icount >= most_t) { most_t = icount + 240000; save_a0 = r[4]; save_ra = r[31]; inj = 1; pc = most_next(); r[31] = (u64)(s64)(s32)a_get; npc = pc + 4; inslot = 0; return 1; }
         return 2; }
     return at == a_rx || at == a_mgr ? 2 : 0;
 }
-static void ipc_init(void) { u32 *a[5] = { &a_send, &a_get, &a_tx, &a_rx, &a_mgr }; const char *n[5] = { "ipcSendReq", "ipcGetEvent", "PDURouter_transmit_callback", "PDURouter_receive_callback", "GSSManager_ipcCallback_Lun_v" }; int i;
-    for (i = 0; i < 5; i++) { *a[i] = symaddr(n[i]); bpmap[(*a[i] & 0x1fffffff) >> 5] |= 1 << ((*a[i] >> 2) & 7); } for (i = 0; i < M_N; i++) { a_m[i] = symaddr(n_m[i]); if (a_m[i] < 0x80000000u) a_m[i] = 0; else if (i >= M_SEND) bpmap[(a_m[i] & 0x1fffffff) >> 5] |= 1 << ((a_m[i] >> 2) & 7); }
+static void ipc_init(void) { u32 *a[6] = { &a_send, &a_get, &a_tx, &a_rx, &a_mgr, &a_warp }; const char *n[6] = { "ipcSendReq", "ipcGetEvent", "PDURouter_transmit_callback", "PDURouter_receive_callback", "GSSManager_ipcCallback_Lun_v", "HeadUpWarping_C_sidebandCoded_Blk300B" }; int i;
+    for (i = 0; i < 6; i++) { *a[i] = symaddr(n[i]); bpmap[(*a[i] & 0x1fffffff) >> 5] |= 1 << ((*a[i] >> 2) & 7); } for (i = 0; i < M_N; i++) { a_m[i] = symaddr(n_m[i]); if (a_m[i] < 0x80000000u) a_m[i] = 0; else if (i >= M_SEND) bpmap[(a_m[i] & 0x1fffffff) >> 5] |= 1 << ((a_m[i] >> 2) & 7); }
 }
 static void ipc_table(void) { u32 h = gw(a_rx + 0x38), l = gw(a_rx + 0x3c); a_tab = (h << 16) + (u32)(s32)(s16)l; }

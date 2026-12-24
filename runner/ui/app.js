@@ -345,6 +345,8 @@ $('simNav').addEventListener('click', () => navSet(!navTimer));
 $('simAuto').addEventListener('click', () => { const s = CAR.s; s.auto = !s.auto; NAV.reset(); navSet(s.auto); if (s.auto) { s.on = true; s.sel = 'D'; $('simEngine').textContent = 'Engine off'; document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === 'D')); } else { s.cruise = 0; $('simLimit').value = String(s.limit); }
   $('simAuto').textContent = s.auto ? 'Stop demo drive' : 'Start demo drive'; $('simCruise').value = 0; $('simCruiseV').textContent = 'off'; });
 $('simEngine').addEventListener('click', () => { CAR.s.on = !CAR.s.on; CAR.s.door = 0; $('simEngine').textContent = CAR.s.on ? 'Engine off' : 'Engine on'; });
+/* the head unit knows the ignition too (Vehicle 05.00.21F TerminalStatus: 0D engine runs, 08 radio): some settings, like those of the HUD, are only open with it on */
+let ign = true, ignN = 0; setInterval(() => { const on = CAR.s.on; if (on === ign && (on || ++ignN % 10)) return; ign = on; cmd('PROP 0100 05 00 21F ' + (on ? '0D0000' : '080000')); }, 1000);
 $('simDoor').addEventListener('click', () => { const s = CAR.s; if (s.auto) $('simAuto').click(); s.on = false; s.speed = 0; s.door = 0; $('simEngine').textContent = 'Engine on'; setTimeout(() => { if (!s.on) s.door = 1; }, 100); });
 $('simCruise').addEventListener('input', e => { CAR.s.cruise = CAR.s.auto ? CAR.s.cruise : +e.target.value; $('simCruiseV').textContent = +e.target.value ? e.target.value + ' km/h' : 'off'; });
 $('simLimit').addEventListener('change', e => { CAR.s.limit = +e.target.value; });

@@ -108,6 +108,16 @@ LIGHT_CONTROL=aktiv
 DAYDRIVING_LIGHT=standard
 WELCOME_LIGHT=aktiv
 
+# --- the pages Settings > Head-up display and Instr. cluster display, with their entries
+HEADUP_DISPLAY=aktiv
+SETTINGS_INFO_DISPLAY=aktiv
+LOUPE_TACHO_KOMBI=aktiv
+DRIVE_MODE_KOMBI=aktiv
+CALMING_KOMBI=aktiv
+MFID_KOMBI_VARIANT=aktiv
+KOMBIGUIDING_SCHALTBAR=aktiv
+SPEEDLIMIT_INFO=aktiv
+
 # --- remote HMI (mods: list and drawing in the cluster)
 REMOTE_HMI=aktiv
 TERMINAL_UI=aktiv

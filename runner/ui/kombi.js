@@ -2,7 +2,7 @@
  * The pictures are drawn by the firmware itself; nothing is drawn here.  Signals: names of the firmware's PDURouter_write_* functions. */
 'use strict';
 const KOMBI = (() => {
-  let base = 'http://127.0.0.1:5570', on = false, extra = {}, mode = null, modeT = 0, ignS = '', ignT = 0, accD = 0, accT = 0; const MODE_LIST = 400, DIST_VIEW = 3000, sent = {}, stat = { fps: 0, state: null };
+  let base = 'http://127.0.0.1:5570', on = false, extra = {}, mode = null, modeT = 0, ignS = '', hudOn = null, hudT = 0, ignT = 0, accD = 0, accT = 0; const MODE_LIST = 400, DIST_VIEW = 3000, sent = {}, s0 = CAR.s, stat = { fps: 0, state: null };
   const hx = (v, n) => (Math.max(0, Math.round(v)) >>> 0).toString(16).padStart(2 * n, '0').slice(-2 * n);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -18,6 +18,15 @@ const KOMBI = (() => {
     }
   }
   let frames = 0;
+  /* the HUD settings of iDrive: on/off (the HUD button here is the same switch), then rotation, brightness and height, which in the car the HUD unit does and not the picture */
+  function hudSync(v) {
+    if (v === undefined || performance.now() - hudT < 2000 || (v = !!v) === hudOn) return;
+    s0.hudOn = hudOn = v; const b = document.querySelector('[data-sim="hudOn"]'); if (b) b.classList.toggle('on', v);
+  }
+  function unit(a) {
+    const v = i => a[i] < 128 ? a[i] / 127 : (128 - a[i]) / 126, cv = document.getElementById('hudView'); if (!a || !cv) return;
+    const f = `brightness(${(1 + (v(1) > 0 ? 0.6 : 0.7) * v(1)).toFixed(3)})`, t = `translateY(${(-9 * v(2)).toFixed(2)}%) rotate(${(3 * v(0)).toFixed(2)}deg)`; if (cv.style.filter !== f) cv.style.filter = f; if (cv.style.transform !== t) cv.style.transform = t;
+  }
 
   /* ---- coding: the equipment (car.js) as the three data groups of the cluster; sources of each bit: NOTES.md, part 11 ---- */
   function coding(o) {
@@ -26,8 +35,8 @@ const KOMBI = (() => {
     a[0] = 0xff; a[1] = b(e.power) * 4; a[2] = parseInt(e.body, 16) << 4 | 0xd; a[3] = b(e.msa);
     a[4] = (e.acc ? 2 : b(e.cruise || e.sld)) | b(e.hdc) << 2 | b(e.lane) << 3 | b(e.nivi) << 4 | 0x60;
     a[5] = b(e.hud) << 1; a[6] = b(e.sld) | b(e.ibrake) << 4; a[7] = b(e.eco); a[8] = a[13] = b(e.ibrake); a[9] = a[10] = 1; a[11] = e.sign ? 3 : 0; a[15] = b(e.shift); a[16] = a[17] = b(e.lane); a[18] = a[19] = 1;
-    k[0] = 0x30; k[1] = 0x86; k[2] = 7; k[3] = 1; k[7] = 0x15 + b(e.rear3) * 0x10; k[14] = k[15] = b(e.nivi); k[16] = 1; k[17] = k[18] = b(e.zoom); k[19] = k[20] = k[21] = 1; k[23] = b(e.digi); k[25] = +e.logo; k[31] = 1;
-    p[17] = b(e.diesel); p[25] = p[26] = 0x60; p[27] = p[28] = p[29] = p[30] = 1;                                               // 25..30: times of the welcome picture
+    k[0] = 0x30; k[1] = 0x86; k[2] = 7; k[3] = 1; k[7] = 0x15 + b(e.rear3) * 0x10; k[14] = k[15] = b(e.nivi); k[16] = 1; k[17] = k[18] = b(e.zoom); k[19] = k[20] = k[21] = 1; k[23] = b(e.digi); k[25] = +e.logo; k[28] = b(e.hud); k[31] = 1;
+    p[17] = b(e.diesel); p[25] = p[26] = 0x60; p[27] = p[28] = p[29] = p[30] = 1; p[40] = b(e.hud);                                               // 25..30: times of the welcome picture
     o.Blk300C_ECO_FDS_Codierdatengruppe = '00'.repeat(14) + '0' + e.modes + '51423425760000000000000000000001' + (e.eco ? '011f' : '0100');            // 14 = entries of the mode list, 32 = the Eco Pro tips
     o.Blk3003_FZG_Ausstattung_Codierdatengruppe = h(a); o.Blk3000_Anzeige_Konfiguration_Codierdatengruppe = h(k); o.Blk300B_KI_Parameter_Codierdatengruppe = h(p);
   }
@@ -54,7 +63,6 @@ const KOMBI = (() => {
     o.CC_DME1_ST_COSP_FU_ENG = '010000000000' + hx(s.on ? 100 + s.power * 100 : 100, 1) + '0000';      // Eco Pro needle: 0 charge .. 100 middle .. 200 power
     // road signs: overtaking (1 not allowed, 2 allowed again) and 2 = American signs; 1 = km/h, 5 = mph (written on American signs); the limit in steps of 5
     o.CC_KAFAS_RCOG_TRSG = s.limit > 0 || s.pass ? s.pass + (us ? '20005' : '00001') + '00' + hx(s.limit * mph / 5, 1) : '0000000000';
-    o.pPiaHudSelection_PiaHudSelection = s.hudOn ? '7fff' : '7fbf';      // what the HUD shows; bit 6 = lists: without it they open in the right dial
     assist(o, s, mph, us); coding(o);
     const km = CAR.range(); o.pBcRange_BcRangeHMI = hx(km, 2);
     return Object.assign(o, extra);
@@ -96,18 +104,19 @@ const KOMBI = (() => {
     for (;; await sleep(33)) {
       if (!on) continue; const o = signals(), l = []; if (++all % 90 === 0) for (const k in sent) delete sent[k];             // everything again every 3 s
       for (const k in o) if (sent[k] !== o[k]) l.push(`${k} ${o[k]}`), sent[k] = o[k];
+      if (hudOn !== null && s0.hudOn !== hudOn) { hudOn = s0.hudOn; hudT = performance.now(); l.push('HudOn ' + (hudOn ? '01' : '00')); }      // the same switch as the tick box in iDrive
       if (l.length) try { await fetch(base + '/signal', { method: 'POST', body: l.join('\n') }); } catch { on = false; }
     }
   }
   async function watch() {
     for (;; await sleep(1000)) {
-      try { stat.state = await (await fetch(base + '/state')).json(); if (stat.state.run && stat.state.t > 0.4 && !on) { for (const k in sent) delete sent[k]; on = true; } } catch { stat.state = null; on = false; }
+      try { stat.state = await (await fetch(base + '/state')).json(); unit(stat.state.adjust); hudSync(stat.state.hud); if (stat.state.run && stat.state.t > 0.4 && !on) { for (const k in sent) delete sent[k]; on = true; } } catch { stat.state = null; on = false; }
       stat.fps = frames; frames = 0; if (api.onstate) api.onstate(stat);
     }
   }
   function attach(ic, hud, url) {
     if (url !== undefined) base = url; screen(0, ic); screen(1, hud); pump(); watch();
-    let last = performance.now(); setInterval(() => { const t = performance.now(); CAR.step(Math.min(0.1, (t - last) / 1000)); last = t; hud.style.opacity = CAR.s.hudOn === false ? 0 : 1;   /* off = the projector is off */ }, 16);
+    let last = performance.now(); setInterval(() => { const t = performance.now(); CAR.step(Math.min(0.1, (t - last) / 1000)); last = t; hud.style.opacity = s0.hudOn === false ? 0 : 1;      /* off = the lamp of the HUD unit is off, the picture itself goes on */ }, 16);
   }
   const api = { attach, stat, onstate: null, get base() { return base; }, get extra() { return extra; }, set(name, hex) { if (hex === null) delete extra[name]; else extra[name] = hex; } };
   return api;
