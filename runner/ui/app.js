@@ -317,7 +317,8 @@ const lvlBtns = document.querySelectorAll('[data-warnlvl]'); lvlBtns.forEach(b =
 { const e = EQUIP.e, put = () => EQUIP.save();
   for (const b of EQUIP.BODY) $('eqBody').add(new Option(b.name, b.id));
   const engines = () => { const c = EQUIP.car(), E = $('eqEngine'); E.replaceChildren(...[['Diesel', true], ['Petrol', false]].map(([n, d]) => { const o = document.createElement('optgroup'); o.label = n; o.append(...c.body.engines.filter(g => g.diesel === d).map(g => new Option(`${g.name}, ${g.kw} kW (${Math.round(g.kw * 1.35962)} hp)`, g.name))); return o; }));
-    $('eqBody').value = c.body.id; E.value = c.name; $('eqInfo').textContent = `${c.diesel ? 'Diesel' : 'Petrol'} rev counter to ${c.diesel ? 6 : 7}, red from ${c.red} rpm. Power gauge to ${80 + 80 * c.gauge} kW.`; };
+    $('eqBody').value = c.body.id; E.value = c.name; $('eqInfo').textContent = `${c.diesel ? 'Diesel' : 'Petrol'} rev counter to ${c.diesel ? 6 : 7}, red from ${c.red} rpm. Power gauge to ${80 + 80 * c.gauge} kW.`;
+    const t = { short: `${c.body.name.match(/\((\w+)\)/)[1]} ${c.name}`, long: `BMW ${c.body.name} ${c.name}, ${c.diesel ? 'diesel' : 'petrol'}, ${c.kw} kW` }; document.querySelectorAll('[data-car]').forEach(x => { x.textContent = t[x.dataset.car]; }); };
   $('eqBody').addEventListener('change', x => { EQUIP.choose(x.target.value, e.engine); const r = !'67'.includes(e.body); if (e.rear3 !== r) { e.rear3 = r; boxes.rear3.checked = r; } engines(); put(); });     // coupé and convertible: two rear seats
   $('eqEngine').addEventListener('change', x => { EQUIP.choose(e.body, x.target.value); engines(); put(); }); engines();
   for (const [id, k, l] of [['eqLogo', 'badge', EQUIP.LOGO], ['eqModes', 'modes', EQUIP.MODES]]) { for (const [v, n] of l) $(id).add(new Option(n, v)); $(id).value = e[k]; $(id).addEventListener('change', x => { e[k] = x.target.value; put(); }); }

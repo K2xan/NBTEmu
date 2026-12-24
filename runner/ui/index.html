@@ -8,7 +8,7 @@
 <body>
 <aside class="side">
   <div class="brand"><div class="logo"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="16" cy="16" r="6" fill="currentColor"/></svg></div>
-    <div><div class="brand-name">NBTemu</div><div class="brand-sub">BMW NBT · F11</div></div></div>
+    <div><div class="brand-name">NBTemu</div><div class="brand-sub">BMW NBT · <span data-car="short">F11 530d</span></div></div></div>
   <div class="nav-h">Emulator</div>
   <a class="nav active" data-view="run"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>Head unit<span class="live-dot" id="navDot"></span></a>
   <div class="nav-h">Tools</div>
@@ -27,7 +27,7 @@
 <main>
   <header class="runbar card">
     <svg class="rb-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
-    <div class="rb-title">BMW F11 <span class="rb-sub">NBT · NBT_O16255A</span></div>
+    <div class="rb-title">BMW <span data-car="short">F11 530d</span> <span class="rb-sub">NBT · NBT_O16255A</span></div>
     <span class="badge" id="state">Starting</span>
     <span class="mono" id="uptime">Uptime 00:00</span>
     <span class="mono" id="fps">— fps</span>
@@ -137,7 +137,7 @@
           <div class="row"><button class="btn" data-cmd="ROT 10">Rotate +10</button><button class="btn" data-cmd="ROT -10">Rotate −10</button></div>
         </div>
         <div class="group"><div class="group-h">Car</div>
-          <dl class="kv"><dt>Model</dt><dd>BMW F11 (5 Series Touring), diesel</dd><dt>Head unit</dt><dd>NBT (HU_NBT), firmware NBT_O16255A</dd>
+          <dl class="kv"><dt>Model</dt><dd data-car="long">BMW 5 Series Touring (F11) 530d, diesel, 190 kW</dd><dt>Head unit</dt><dd>NBT (HU_NBT), firmware NBT_O16255A</dd>
             <dt>Display</dt><dd>10.25″ 1280 × 480 (SA 609)</dd><dt>Coding</dt><dd>from the car's FA (emu/cars/f11_user.txt)</dd></dl>
         </div>
       </div>
