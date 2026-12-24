@@ -75,7 +75,10 @@ pass quick on $obd_if proto tcp from any to any port 2022 keep state' /opt/sys/e
   ( n=0; while [ $n -lt 60 ]; do
       case "$(pfctl -a filter_OBD -s rules 2>/dev/null)" in *$IF*) ;; *) pfctl -a filter_OBD -f /dev/shmem/emu-pf.conf; echo "emu-net: firewall rules for $IF loaded ($n)" > /dev/ser1 ;; esac
       n=$((n+1)); sleep 3; done ) > /dev/shmem/emu-pf.log 2>&1 &
-  /bin/sshd -f /boot/bin/emu-sshd_config
+  # sshd can't load its key ("RSA_blinding_on failed") and then runs without one when the starter's /bin/random is not up yet: wait, and try again
+  waitfor /dev/urandom 60; n=0
+  while /bin/sshd -f /boot/bin/emu-sshd_config 2> /dev/shmem/emu-sshd.err; grep -q "Could not load" /dev/shmem/emu-sshd.err && [ $n -lt 60 ]; do n=$((n+1)); slay -f sshd > /dev/null; sleep 1; done
+  echo "emu-net: sshd started, $n failed tries" > /dev/ser1
   ping -c 2 10.0.2.2 > /dev/ser1 2>&1
   echo "emu-net: $(cat /dev/shmem/emu-usbnet.log) - sshd on 2022 (Windows: 127.0.0.1:2222)" > /dev/ser1 ) &
 # RAM disk /fs/ram3 before the HMI: mods (aacp) write there as soon as the HMI loads them; the media domain is much later here

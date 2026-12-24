@@ -22,6 +22,7 @@
 #include <sys/socket.h>
 #include <net/if.h>
 #include <net/if_tap.h>
+#include <time.h>
 #include <sys/usbdi.h>
 
 #define VID 0x0525
@@ -31,23 +32,30 @@
 static struct usbd_device *dev;
 static struct usbd_pipe *pin, *pout;
 static int tapfd, verbose;
-static unsigned long nrx, ntx;
-static volatile int st_in, st_out;      /* where each direction is: 0 idle/tap, 1 usbd_io called, 2 waiting for completion */
-static void *watch_thread(void *a)
+static volatile unsigned long nrx, ntx;
+static volatile int kick_in;            /* the watchdog wants the pending IN transfer restarted */
+static pthread_mutex_t out_m = PTHREAD_MUTEX_INITIALIZER;
+static unsigned char mac[6];            /* of tap0, learned from its first frame */
+
+static void ser(const char *w)
 {
-    unsigned long r = 0, x = 0; int same = 0;
-    (void)a;
-    for (;;) {
-        sleep(1);
-        if (st_out && x == ntx) same++; else same = 0;
-        if (same == 3) { FILE *f = fopen("/dev/ser1", "w"); if (f) { fprintf(f, "NETSTALL rx %lu tx %lu in %d out %d\n", nrx, ntx, st_in, st_out); fclose(f); } }
-        r = nrx; x = ntx; (void)r;
-    }
-    return 0;
+    FILE *f = fopen("/dev/ser1", "w");
+    if (f) { fprintf(f, "emu-usbnet: %s stuck (rx %lu tx %lu), restarted\n", w, nrx, ntx); fclose(f); }
 }
 
-/* one blocking transfer: usbd_io with a completion callback that wakes the caller */
-struct xfer { pthread_mutex_t m; pthread_cond_t c; int done; };
+/* One transfer at a time and direction.  devu-ohci can lose a completion: it clears HccaDoneHead in memory while QEMU's
+ * controller, on another CPU, writes the old value back (it does so every frame), and the next finished transfer is then
+ * never reported.  So nothing here waits for ever: a transfer that is stuck is aborted; if even that brings no callback,
+ * it is left behind (never freed, the driver may still know it) and a new one is used. */
+struct xfer { pthread_mutex_t m; pthread_cond_t c; int done; struct usbd_urb *urb; unsigned char *buf; };
+static struct xfer *xfer_new(void)
+{
+    struct xfer *x = calloc(1, sizeof *x);
+    pthread_mutex_init(&x->m, NULL); pthread_cond_init(&x->c, NULL);
+    x->urb = usbd_alloc_urb(NULL); x->buf = usbd_alloc(FRAME_MAX);
+    return x;
+}
+
 static void xfer_done(struct usbd_urb *urb, struct usbd_pipe *p, void *h)
 {
     struct xfer *x = h;
@@ -55,26 +63,40 @@ static void xfer_done(struct usbd_urb *urb, struct usbd_pipe *p, void *h)
     pthread_mutex_lock(&x->m); x->done = 1; pthread_cond_signal(&x->c); pthread_mutex_unlock(&x->m);
 }
 
-static int bulk(struct usbd_pipe *p, struct usbd_urb *urb, void *buf, unsigned len, unsigned dir, unsigned *got)
+/* wait up to ms for the callback */
+static int xfer_wait(struct xfer *x, int ms)
 {
-    static struct xfer xs[2] = { { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0 },
-                                 { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0 } };
-    struct xfer *x = &xs[dir == URB_DIR_IN];
-    _Uint32t st = 0, n = 0;
-    usbd_setup_bulk(urb, dir | (dir == URB_DIR_IN ? URB_SHORT_XFER_OK : 0), buf, len);   /* not devnp-ecm's 0x20000: it means "buf is a physical address" */
-    x->done = 0;
-    volatile int *stp = dir == URB_DIR_IN ? &st_in : &st_out;
-    *stp = 1;
-    int r = usbd_io(urb, p, xfer_done, x, USBD_TIME_INFINITY);
-    *stp = 2;
-    if (r) { if (verbose) printf("emu-usbnet: usbd_io: %s\n", strerror(r)); return r; }
+    struct timespec t;
+    int d;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += (ms % 1000) * 1000000L; t.tv_sec += ms / 1000 + t.tv_nsec / 1000000000L; t.tv_nsec %= 1000000000L;
     pthread_mutex_lock(&x->m);
-    while (!x->done) pthread_cond_wait(&x->c, &x->m);
+    while (!x->done) if (pthread_cond_timedwait(&x->c, &x->m, &t)) break;
+    d = x->done;
     pthread_mutex_unlock(&x->m);
-    *stp = 0;
-    usbd_urb_status(urb, &st, &n);
+    return d;
+}
+
+static int bulk(struct usbd_pipe *p, struct xfer **xp, unsigned len, unsigned dir, unsigned *got)
+{
+    struct xfer *x = *xp;
+    int in = dir == URB_DIR_IN, r, ms = 0;
+    _Uint32t st = 0, n = 0;
+    usbd_setup_bulk(x->urb, dir | (in ? URB_SHORT_XFER_OK : 0), x->buf, len);   /* not devnp-ecm's 0x20000: it means "buf is a physical address" */
+    x->done = 0;
+    if ((r = usbd_io(x->urb, p, xfer_done, x, USBD_TIME_INFINITY))) { if (verbose) printf("emu-usbnet: usbd_io: %s\n", strerror(r)); return r; }
+    while (!xfer_wait(x, 250)) {
+        ms += 250;
+        if (in ? !kick_in : ms < 1000) continue;
+        kick_in = 0;
+        usbd_abort_pipe(p);
+        ser(in ? "receiving" : "sending");
+        if (!xfer_wait(x, 500)) { *xp = xfer_new(); return ETIMEDOUT; }
+        break;
+    }
+    usbd_urb_status(x->urb, &st, &n);
     if ((st & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP) {
-        if (verbose) printf("emu-usbnet: %s urb status %x\n", dir == URB_DIR_IN ? "in" : "out", (unsigned)st);
+        if (verbose) printf("emu-usbnet: %s urb status %x\n", in ? "in" : "out", (unsigned)st);
         usbd_reset_pipe(p);
         return EIO;
     }
@@ -85,16 +107,50 @@ static int bulk(struct usbd_pipe *p, struct usbd_urb *urb, void *buf, unsigned l
 /* USB IN -> tap */
 static void *rx_thread(void *a)
 {
-    struct usbd_urb *urb = usbd_alloc_urb(NULL);
-    unsigned char *buf = usbd_alloc(FRAME_MAX);
+    struct xfer *x = xfer_new();
     unsigned n;
     (void)a;
     for (;;) {
-        if (bulk(pin, urb, buf, FRAME_MAX, URB_DIR_IN, &n)) { usleep(10000); continue; }
+        if (bulk(pin, &x, FRAME_MAX, URB_DIR_IN, &n)) { usleep(10000); continue; }
         if (n == 0) continue;
-        if (write(tapfd, buf, n) < 0 && verbose) printf("emu-usbnet: tap write: %s\n", strerror(errno));
+        if (write(tapfd, x->buf, n) < 0 && verbose) printf("emu-usbnet: tap write: %s\n", strerror(errno));
         if (verbose && nrx < 5) printf("emu-usbnet: rx frame %u bytes\n", n);
         nrx++;
+    }
+    return 0;
+}
+
+/* one frame to USB OUT, again if it got stuck */
+static void send_frame(const unsigned char *f, int n)
+{
+    static struct xfer *x;
+    int t;
+    pthread_mutex_lock(&out_m);
+    for (t = 0; t < 3; t++) {
+        if (!x) x = xfer_new();
+        memcpy(x->buf, f, n);
+        if (bulk(pout, &x, n, URB_DIR_OUT, NULL)) continue;
+        /* end of frame for QEMU; never after a short packet: an empty frame blocks QEMU's queue for good */
+        if (n % 64 == 0) bulk(pout, &x, 0, URB_DIR_OUT, NULL);
+        break;
+    }
+    ntx++;
+    pthread_mutex_unlock(&out_m);
+}
+
+/* Quiet for 2 s: ask QEMU's gateway for its address (ARP).  It always answers, so no answer means a stuck receiver. */
+static void *watch_thread(void *a)
+{
+    static unsigned char q[60] = { 255,255,255,255,255,255, 0,0,0,0,0,0, 8,6, 0,1, 8,0, 6,4, 0,1, 0,0,0,0,0,0, 10,0,2,15, 0,0,0,0,0,0, 10,0,2,2 };
+    (void)a;
+    for (;;) {
+        unsigned long r = nrx;
+        sleep(2);
+        if (r != nrx || !ntx) continue;
+        memcpy(q + 6, mac, 6); memcpy(q + 22, mac, 6);
+        send_frame(q, sizeof q);
+        sleep(1);
+        if (r == nrx) kick_in = 1;
     }
     return 0;
 }
@@ -206,19 +262,16 @@ int main(int argc, char **argv)
 
     pthread_t t;
     pthread_create(&t, NULL, rx_thread, NULL);
-    if (verbose) pthread_create(&t, NULL, watch_thread, NULL);
+    pthread_create(&t, NULL, watch_thread, NULL);
 
     /* tap -> USB OUT */
-    struct usbd_urb *urb = usbd_alloc_urb(NULL);
-    unsigned char *buf = usbd_alloc(FRAME_MAX);
+    static unsigned char buf[FRAME_MAX];
     for (;;) {
         int n = read(tapfd, buf, FRAME_MAX);
         if (n <= 0) { if (n < 0 && errno != EINTR) { printf("emu-usbnet: tap read: %s\n", strerror(errno)); sleep(1); } continue; }
-        if (bulk(pout, urb, buf, n, URB_DIR_OUT, NULL)) continue;
-        /* end of frame for QEMU; never after a short packet: an empty frame blocks QEMU's queue for good */
-        if (n % 64 == 0) bulk(pout, urb, buf, 0, URB_DIR_OUT, NULL);
+        if (n >= 14) memcpy(mac, buf + 6, 6);
         if (verbose && ntx < 5) printf("emu-usbnet: tx frame %d bytes\n", n);
-        ntx++;
+        send_frame(buf, n);
     }
     return 0;
 }
