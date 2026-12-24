@@ -1,0 +1,9 @@
+# Audio sources the emulated ConnectionMaster activates after the HMI built a connection:
+#   label (HighSyncConnectionTableExt ID, HmiMain3D table @0x9879224)  source FBlock  instance  SrcNr  [DSI source name]
+# With a DSI name the source is activated over DSI (DMMAudioSource requestAllocate) instead of MOST Allocate/SourceActivity.
+# USB (AuxIn of NBTMediaMainApp: 0C = USB1/AuxInUsbAudio1, 0D = USB2/AuxInUsbAudio2)
+0be 24 0c 1 AuxInUsbAudio1
+0c1 24 0d 1 AuxInUsbAudio2
+# FM/AM tuner (TunerAppSdars, AmFmTuner 40.01)
+001 40 01 1 AMFMTunerAudioSource
+0bb 24 0b 1 HOST          # AUX vorn (analog front jack): no allocation, the live viewer mixes host audio in

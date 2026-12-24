@@ -1,0 +1,6 @@
+#!/bin/ksh
+# io-nme (the Cinemo player process) with a private libscreen.so.1 (emu-libscreen: no Screen server in the emulator, and cinemo's
+# playback graph fails without a video renderer). Only this process sees the fake library.
+[ -e /emuscreen/libscreen.so.1 ] || ln -sP /boot/lib/emu-libscreen.so.1 /emuscreen/libscreen.so.1
+export LD_LIBRARY_PATH=/emuscreen:$LD_LIBRARY_PATH
+exec /opt/mm/bin/io-nme "$@"

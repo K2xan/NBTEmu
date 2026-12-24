@@ -1,0 +1,39 @@
+name: Problem
+description: Something does not work
+body:
+  - type: markdown
+    attributes:
+      value: "Do not attach BMW files, activation codes (FSC) or your VIN."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NBTemu version
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windows version and processor
+      placeholder: "Windows 11, Intel Core i5-12400"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "runner\\live\\console.log, and runner\\live\\stuck.txt if it exists. Read them before posting."
+      render: text
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Check
+      options:
+        - label: This report contains no BMW files, activation codes or VIN.
+          required: true

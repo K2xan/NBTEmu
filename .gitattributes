@@ -1,0 +1,5 @@
+# Store every file exactly as it is: scripts for the head unit must keep their Unix line ends, also in a clone on Windows.
+* -text
+*.c diff=cpp
+*.cs diff=csharp
+*.py diff=python

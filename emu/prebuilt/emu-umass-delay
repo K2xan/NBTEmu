@@ -1,0 +1,11 @@
+#!/bin/ksh
+# vdev-medialaunch starts this instead of devb-umass (umass-enum.cfg.emu): a USB stick that is present at boot
+# would reach the media app before MME is ready (-> "Nicht unterstuetzt").  Like a stick plugged in later, the
+# storage driver only starts once /dev/shmem/emu-usb-go exists (test scripts / live.sh) or 15 s after /dev/mme.
+n=0
+while [ ! -e /dev/shmem/emu-usb-go ]; do
+  [ -d /dev/mme ] && n=$((n+1))
+  [ $n -ge 15 ] && break
+  sleep 1
+done
+exec /bin/devb-umass "$@"

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>6WB + HUD</title><link rel="stylesheet" href="app.css">
+<style>body{display:block;padding:14px;overflow:auto} .bar{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap} canvas{display:block;background:#000}
+#ic{width:100%;max-width:1280px;aspect-ratio:1280/480} #hud{width:480px;aspect-ratio:2/1;margin:0 0 10px}</style></head>
+<body>
+<canvas id="hud" width="480" height="240"></canvas><canvas id="ic" width="1280" height="480"></canvas>
+<div class="bar"><button class="btn" id="auto">Start demo drive</button><button class="btn" id="eng">Ignition off</button>
+<label>Hold speed <input type="range" id="cruise" min="0" max="250" step="5" value="0"></label><span id="st" class="mono small"></span></div>
+<script src="car.js"></script><script src="kombi.js"></script>
+<script>
+const $ = i => document.getElementById(i);
+KOMBI.attach($('ic'), $('hud'), location.protocol.startsWith('http') ? location.origin : undefined);
+KOMBI.onstate = s => $('st').textContent = s.state ? `${s.fps} fps · ${Math.round(s.state.speed * 100)} % real time · load ${Math.round(s.state.load * 100)} %` : 'cluster not running';
+$('auto').onclick = () => { CAR.s.auto = !CAR.s.auto; CAR.s.cruise = 0; $('auto').textContent = CAR.s.auto ? 'Stop demo drive' : 'Start demo drive'; };
+$('eng').onclick = () => { CAR.s.on = !CAR.s.on; $('eng').textContent = CAR.s.on ? 'Ignition off' : 'Ignition on'; };
+$('cruise').oninput = e => { CAR.s.auto = false; CAR.s.cruise = +e.target.value; };
+</script></body></html>

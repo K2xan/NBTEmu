@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NBTemu</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="16" cy="16" r="6" fill="currentColor"/></svg></div>
+    <div><div class="brand-name">NBTemu</div><div class="brand-sub">BMW NBT · F11</div></div></div>
+  <div class="nav-h">Emulator</div>
+  <a class="nav active" data-view="run"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>Head unit<span class="live-dot" id="navDot"></span></a>
+  <div class="nav-h">Tools</div>
+  <a class="nav" data-tab="media"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Media &amp; USB</a>
+  <a class="nav" data-tab="vehicle"><svg viewBox="0 0 24 24"><path d="M5 16l1.5-5h11L19 16"/><rect x="3" y="16" width="18" height="3" rx="1"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg>Vehicle</a>
+  <a class="nav" data-tab="hud"><svg viewBox="0 0 24 24"><path d="M3 15a9 9 0 0 1 18 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.5"/></svg>Cluster / HUD</a>
+  <a class="nav" data-tab="serial"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M10 12h.01M13 12h.01M16 12h.01"/></svg>Serial ports</a>
+  <a class="nav" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Logs &amp; stats</a>
+  <div class="side-foot">
+    <a class="link" id="openFolder">Live folder…</a>
+    <span class="conn" id="conn"><span class="dot"></span><span id="connText">starting</span></span>
+  </div>
+</aside>
+
+<main>
+  <header class="runbar card">
+    <svg class="rb-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+    <div class="rb-title">BMW F11 <span class="rb-sub">NBT · NBT_O16255A</span></div>
+    <span class="badge" id="state">Starting</span>
+    <span class="mono" id="uptime">Uptime 00:00</span>
+    <span class="mono" id="fps">— fps</span>
+    <span class="mono" id="lat">latency —</span>
+    <div class="grow"></div>
+    <button class="btn" id="fullBtn" title="F11"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Fullscreen</button>
+    <button class="btn danger" id="stopBtn"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+  </header>
+
+  <div class="cols">
+    <div class="left">
+      <section class="card ic-card" id="icCard">
+        <div class="card-h"><span>Cluster &amp; head-up display</span>
+          <div class="seg" id="icSeg"><button data-v="both" class="on">Both</button><button data-v="ic">Cluster</button><button data-v="hud">HUD</button><button data-v="off">Hide</button></div>
+          <span class="muted" id="icState">cluster software not running</span></div>
+        <div class="ic-body"><canvas id="hudView" class="hudview"></canvas><canvas id="icView" class="icview"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><span>Car display</span>
+          <div class="seg" id="bezelSeg"><button data-v="1" class="on">Bezel</button><button data-v="0">Screen only</button></div>
+          <span class="muted" id="screenInfo">1280 × 480 · wheel = rotate, click = push</span></div>
+        <div class="display bezel" id="display">
+          <div class="screen-wrap"><canvas id="screen" width="1280" height="480"></canvas>
+            <div class="boot" id="boot"><div class="spinner"></div><div id="bootText">Starting the car's head unit…</div>
+              <div class="bar"><div id="bootBar"></div></div><div class="muted small" id="bootSub">the HMI needs about 60–90 s</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card ctl-card">
+        <div class="card-h"><span>iDrive controller</span><span class="muted" id="lastCmd"></span></div>
+        <div class="ctl-row">
+          <div class="zbe">
+            <div class="keys top">
+              <div class="col"><button class="hk" data-key="K5">RADIO</button><button class="hk" data-key="K4">MEDIA</button></div>
+              <button class="hk menu" data-key="MENU">MENU</button>
+              <div class="col"><button class="hk" data-key="K7">NAV</button><button class="hk" data-key="K6">TEL</button></div>
+            </div>
+            <svg class="rotor" id="rotor" viewBox="0 0 220 220" aria-label="iDrive rotor">
+              <defs>
+                <radialGradient id="knob" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#3a3a3e"/><stop offset=".7" stop-color="#151517"/><stop offset="1" stop-color="#0b0b0c"/></radialGradient>
+                <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f2f4"/><stop offset=".5" stop-color="#8c8c92"/><stop offset="1" stop-color="#dcdce0"/></linearGradient>
+              </defs>
+              <circle cx="110" cy="110" r="106" fill="#0d0d0f"/>
+              <circle cx="110" cy="110" r="100" fill="url(#chrome)"/>
+              <g id="ticks"></g>
+              <circle cx="110" cy="110" r="84" fill="url(#knob)" stroke="#000" stroke-width="2"/>
+              <g class="tilt">
+                <path data-tilt="1" d="M110 34 L128 58 L92 58 Z"/><path data-tilt="4" d="M110 186 L128 162 L92 162 Z"/>
+                <path data-tilt="8" d="M34 110 L58 92 L58 128 Z"/><path data-tilt="2" d="M186 110 L162 92 L162 128 Z"/>
+              </g>
+              <circle id="press" cx="110" cy="110" r="44" fill="transparent"/>
+              <circle id="pressRing" cx="110" cy="110" r="44" fill="none" stroke="#ffffff10" stroke-width="2"/>
+            </svg>
+            <div class="keys bottom"><button class="hk" data-key="BACK">BACK</button><button class="hk" data-key="OPTION">OPTION</button></div>
+          </div>
+          <div class="help">
+            <div class="help-h"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts</div>
+            <div><kbd>←</kbd><kbd>→</kbd> or mouse wheel <span>turn the rotor</span></div>
+            <div><kbd>Enter</kbd> / <kbd>Space</kbd> <span>press</span></div>
+            <div><kbd>↑</kbd><kbd>↓</kbd> tilt · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> <span>tilt sideways</span></div>
+            <div><kbd>M</kbd> MENU <kbd>B</kbd>/<kbd>Esc</kbd> BACK <kbd>O</kbd> OPTION</div>
+            <div><kbd>R</kbd> RADIO <kbd>C</kbd> MEDIA <kbd>N</kbd> NAV <kbd>T</kbd> TEL · <kbd>F11</kbd> <span>fullscreen</span></div>
+            <div class="muted small">Also: drag the chrome ring, scroll over the screen or rotor. Right-click on the screen = BACK.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card right">
+      <div class="tabs" id="tabs">
+        <button data-tab="media" class="on"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Media &amp; USB</button>
+        <button data-tab="vehicle"><svg viewBox="0 0 24 24"><path d="M5 16l1.5-5h11L19 16"/><rect x="3" y="16" width="18" height="3" rx="1"/></svg>Vehicle</button>
+        <button data-tab="hud"><svg viewBox="0 0 24 24"><path d="M3 15a9 9 0 0 1 18 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.5"/></svg>Cluster / HUD</button>
+        <button data-tab="serial"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M10 12h.01M13 12h.01M16 12h.01"/></svg>Serial</button>
+        <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Logs &amp; stats</button>
+      </div>
+
+      <div class="pane on" id="pane-media">
+        <div class="group"><div class="group-h">USB sticks</div>
+          <div id="sticks" class="list"><div class="muted">no USB stick</div></div>
+          <div class="row"><button class="btn" id="usbFolder">Plug in a folder…</button><button class="btn" id="usbEject">Eject all</button>
+            <label class="switch"><input type="checkbox" id="usbAuto" checked><span></span>auto-plug Windows drives</label></div>
+          <div class="muted small" id="usbStatus"></div>
+        </div>
+        <div class="group"><div class="group-h">Sound</div>
+          <div class="row"><div class="meter"><div id="meter"></div></div><span class="mono small" id="soundState">no sound yet</span></div>
+          <div class="row"><label class="switch"><input type="checkbox" id="mute"><span></span>mute</label>
+            <button class="btn" data-cmd="TONE">Test tone</button></div>
+          <div class="muted small">Active audio connections: <span class="mono" id="labels">—</span></div>
+        </div>
+        <div class="group"><div class="group-h">AUX input <span class="muted small">(Multimedia → External devices → AUX)</span></div>
+          <div class="seg wide" id="auxSeg"><button data-v="off" class="on">Off</button><button data-v="wav">WAV file…</button><button data-v="rec">Recording device</button></div>
+          <div class="muted small" id="auxStatus">AUX: off</div>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-vehicle">
+        <div class="group"><div class="group-h">Power mode <span class="muted small">(SimplePowerMode to the HMI)</span></div>
+          <div class="seg wide" id="powerSeg"><button data-v="3" class="on">Ignition on (3)</button><button data-v="4">Radio only (4)</button><button data-v="5">Cranking (5)</button></div>
+          <div class="muted small">Mode 3 = all main menu entries; 4 = only Multimedia/Radio; 5 = restricted (as during engine start).</div>
+        </div>
+        <div class="group"><div class="group-h">Controller test</div>
+          <div class="row"><button class="btn" data-cmd="TILT 1">Tilt up</button><button class="btn" data-cmd="TILT 4">Tilt down</button>
+            <button class="btn" data-cmd="TILT 8">Tilt left</button><button class="btn" data-cmd="TILT 2">Tilt right</button></div>
+          <div class="row"><button class="btn" data-cmd="ROT 10">Rotate +10</button><button class="btn" data-cmd="ROT -10">Rotate −10</button></div>
+        </div>
+        <div class="group"><div class="group-h">Car</div>
+          <dl class="kv"><dt>Model</dt><dd>BMW F11 (5 Series Touring), diesel</dd><dt>Head unit</dt><dd>NBT (HU_NBT), firmware NBT_O16255A</dd>
+            <dt>Display</dt><dd>10.25″ 1280 × 480 (SA 609)</dd><dt>Coding</dt><dd>from the car's FA (emu/cars/f11_user.txt)</dd></dl>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-hud">
+        <div class="group"><div class="group-h">Drive <span class="muted small">(hold W = throttle, S = brake)</span></div>
+          <div class="row"><button class="btn" id="simAuto">Start demo drive</button><button class="btn" id="simEngine">Engine off</button><button class="btn" id="simGas">Throttle</button><button class="btn" id="simBrake">Brake</button></div>
+          <div class="row"><label class="simr">Hold speed <input type="range" id="simCruise" min="0" max="250" step="5" value="0"><span class="mono" id="simCruiseV">off</span></label></div>
+          <div class="seg wide" id="simSel"><button data-v="P">P</button><button data-v="R">R</button><button data-v="N">N</button><button data-v="D" class="on">D</button></div>
+          <div class="seg wide" id="simMode"><button data-v="eco">Eco Pro</button><button data-v="comfort" class="on">Comfort</button><button data-v="sport">Sport</button></div>
+        </div>
+        <div class="group"><div class="group-h">Signals</div>
+          <div class="row">
+            <button class="btn on" data-sim="hudOn">HUD</button></div>
+          <div class="row"><label class="simr">Speed limit <select class="sersel" id="simLimit"><option value="0">none</option><option>30</option><option>50</option><option>70</option><option>80</option><option>100</option><option>120</option><option>130</option></select></label>
+            <label class="simr">Fuel <input type="range" id="simFuel" min="0" max="100" value="62"></label></div>
+        </div>
+        <div class="group"><div class="group-h">Steering wheel <span class="muted small">(opens the head unit's list on the head-up display)</span></div>
+          <div class="row"><button class="btn" data-mfl="up">Roller up</button><button class="btn" data-mfl="push">Press roller</button><button class="btn" data-mfl="down">Roller down</button></div>
+          <div class="row"><button class="btn" id="mflRadio">Go to saved stations</button><span class="muted small" id="mflInfo">The roller opens a list only if the head unit has one for the current source.</span></div>
+        </div>
+        <div class="group"><div class="group-h">HUD_Terminal <span class="muted small">(MOST FBlock 0x82: what the head unit draws on the cluster/HUD)</span></div>
+          <canvas id="hudCanvas" class="hudcv" width="400" height="240"></canvas>
+          <div class="row"><span class="muted small" id="hudCount">0 telegrams</span><div class="grow"></div>
+            <button class="btn" id="hudDemo">Test drawing</button><button class="btn" id="hudClear">Clear</button></div>
+          <div class="muted small">Field types come from the firmware; names marked ? are not confirmed yet. Full log: runner\live\hud.log</div>
+        </div>
+        <pre class="log hudlog" id="hudLog"></pre>
+      </div>
+
+      <div class="pane" id="pane-serial">
+        <div class="group"><div class="group-h">NBT serial ports <span class="muted small">(the head unit's own UARTs: ser3 = DAB tuner, ser4 = Sirius tuner)</span></div>
+          <div class="seg wide" id="serSeg"><button data-v="3" class="on">ser3</button><button data-v="4">ser4</button></div>
+          <div class="muted small" id="serInfo">—</div>
+        </div>
+        <div class="row"><span class="group-h">Traffic</span><div class="grow"></div>
+          <div class="seg" id="serView"><button data-v="text" class="on">Text</button><button data-v="hex">Hex</button></div>
+          <button class="btn" id="serClear">Clear</button></div>
+        <pre class="log serlog" id="serLog"></pre>
+        <div class="row"><input class="serin" id="serIn" placeholder="send: text, or hex bytes like 7e 01 02 when Hex is selected" spellcheck="false">
+          <select class="sersel" id="serEol"><option value="">no line end</option><option value="\r\n" selected>CR LF</option><option value="\r">CR</option><option value="\n">LF</option></select>
+          <button class="btn" id="serSend">Send</button></div>
+      </div>
+
+      <div class="pane" id="pane-stats">
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-v" id="sFps">—</div><div class="stat-l">frames / s</div></div>
+          <div class="stat"><div class="stat-v" id="sLat">—</div><div class="stat-l">input → screen (last, ms)</div></div>
+          <div class="stat"><div class="stat-v" id="sLatMed">—</div><div class="stat-l">median of last 50 (ms)</div></div>
+          <div class="stat"><div class="stat-v" id="sFrames">0</div><div class="stat-l">frames</div></div>
+        </div>
+        <canvas id="spark" class="spark" width="600" height="90"></canvas>
+        <div class="row"><span class="group-h">Guest console</span><div class="grow"></div><button class="btn" id="logBtn">Refresh</button></div>
+        <pre class="log" id="log">(press Refresh)</pre>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="glreplay.js"></script>
+<script src="car.js"></script>
+<script src="kombi.js"></script>
+<script src="hud.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

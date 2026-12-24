@@ -1,0 +1,43 @@
+# Properties of the FBlocks emu-jacinto serves "on the Jacinto" (MOST address 0100):  addr fb inst fkt hexdata
+# ConnectionMaster 03.00 C03 = HighSyncConnectionTableExt: u8 pos(0 = whole array) u8 0, then records {u16 connection label BE, u8 state 0..5}
+0100 03 00 C03 0000
+# AuxiliaryInputAnalog 24.10 (front AUX jack on the HU; CPxyAuxiliaryInputAnalog instances 0x10 and 0x0B in the HMI)
+0100 24 10 FFF 00
+0100 24 01 FFF 00
+0100 24 02 FFF 00
+0100 24 0B 437 01
+0100 24 11 FFF 00
+0100 24 12 FFF 00
+0100 05 01 FFF 00
+0100 05 00 FFF 00
+0100 05 02 FFF 00
+# KombiInterface E0.00 (the instrument cluster; HMI CPxyKombiInterface subscribes these).  Lengths from the HMI's
+# decoders (u16 = 2 bytes, u8 = 1); all zero = nothing to show.  702 KombiSelection {u16}.
+0100 E0 00 504 00000000000000
+0100 E0 00 509 000000000000000000000000
+0100 E0 00 510 0000000000000000
+0100 E0 00 511 000000000000000000
+0100 E0 00 512 000000000000000000
+0100 E0 00 515 0000000000000000000000
+0100 E0 00 543 00000000000000000000
+0100 E0 00 702 0000
+0100 E0 00 C11 000000000000
+# ControlElementsMFL 15, HMI uses instance 02 (steering-wheel buttons + the list thumbwheel; HMI CPxyControlElementsMFL): 400 TelephoneButton,
+# 401 AudioVolumeButton, 511 SearchSwitch1, 512 PTTButton1, 513/516 SpecialFunctionButton(2) {u8 0..3},
+# C30 RotarySteps {s8}, C31 RotaryPress {u8 0..3}
+0100 15 00 400 00
+0100 15 00 401 00
+0100 15 00 511 00
+0100 15 00 512 00
+0100 15 00 513 00
+0100 15 00 516 00
+0100 15 00 C30 00
+0100 15 00 C31 00
+0100 15 02 400 00
+0100 15 02 401 00
+0100 15 02 511 00
+0100 15 02 512 00
+0100 15 02 513 00
+0100 15 02 516 00
+0100 15 02 C30 00
+0100 15 02 C31 00

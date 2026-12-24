@@ -1,0 +1,13 @@
+#!/bin/bash
+# Linux gcc -> QNX 6.5 x86 (i386 ELF). Usage: qgcc [-shared] -o out src.c [-lfoo]
+S="$(cd "$(dirname "$0")" && pwd)"
+shared=0; only=0; for a in "$@"; do [ "$a" = "-shared" ] && shared=1; [ "$a" = "-c" ] && only=1; done
+CF="-m32 -march=i486 -nostdinc -isystem $S/include -isystem $(gcc -m32 -print-file-name=include) -D__QNX__ -D__QNXNTO__ -D__X86__ -D__LITTLEENDIAN__ -D__i386__ -D_QNX_SOURCE -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-builtin-printf -fno-pie -fno-asynchronous-unwind-tables -O2"
+[ $only = 1 ] && exec gcc $CF "$@"
+if [ $shared = 1 ]; then
+  exec gcc $CF -fPIC -nostdlib -Wl,-m,elf_i386 -Wl,--hash-style=sysv -Wl,-z,norelro "$@" $S/gcc/crtbeginS.o -L$S/linklib -lc $S/gcc/libgcc_pic.a $S/gcc/crtendS.o
+else
+  # our own program start (start.c) instead of the SDK's crt1.o/crti.o/crtn.o, which may not be passed on with the programs
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; gcc $CF -c -o $T/start.o $S/start.c || exit 1
+  gcc $CF -no-pie -nostdlib -Wl,-m,elf_i386 -Wl,--hash-style=sysv -Wl,-z,norelro -Wl,-dynamic-linker,/usr/lib/ldqnx.so.2 $T/start.o "$@" -L$S/linklib -lc $S/gcc/libgcc.a
+fi

@@ -1,0 +1,113 @@
+# Car profile of the emulated head unit: F11 Touring with navigation Professional, 6WB cluster and head-up display.
+# FEATURE=option; tools/emu/mkcoding.py --list prints all of them.  The language is chosen in the setup.
+
+# --- base
+DEFAULT_ZEIT_EINHEIT=24h
+HMI_BRAND=bmw
+AUDIO_SYSTEM=stereo                      # no 676/688/6F1 HiFi option
+RADIO_DAB=nicht_aktiv                    # no 654 DAB option
+CDMM_AUX_HU=aktiv                        # front AUX jack (armrest); MMI-box style audio input
+CDMM_AUX_SIMPLE_1=aktiv                  # plain analog front AUX -> "AUX vorn" in Externe Geraete
+# --- six-cylinder diesel, rear-wheel drive
+ECO_TYPE_DRIVETRAIN=konv_diesel
+TYPE_OF_FUEL=diesel
+CAR_TYPE_POI=benzin_diesel
+EFF_DYN_TYPE_DRIVETRAIN=heck
+# --- Auto Start Stop
+ZIN_SEMI_PERMANENT_DISPLAYS_MSA=aktiv
+HVAC_MSA_EFFICIENCY=aktiv
+# --- run-flat tyres (tyre puncture indicator)
+REIFENUEBERWACHUNG_RDC_RPA=rpa
+RPA=aktiv
+RDC=nicht_aktiv
+# --- automatic tailgate
+KEY_CONF_TAILGATE=aktiv
+KEY_CONF_TAILGATE_NAME=tailgate
+# --- rear view camera
+CAMERA_SYSTEM=rvc_standalone
+# --- seat heating driver/passenger
+HVAC_SEATHEAT_DISTR_FRONT=aktiv
+SEAT_HEATING_CONSUMER=aktiv
+# --- Driving Experience Control incl. ECO PRO
+ECO_MODE=aktiv
+ECO_TIPPS=aktiv
+ECO_ROUTE=aktiv
+ECO_INFO_DISPLAY=aktiv
+DSC_MENUE=aktiv
+# --- Park Distance Control
+MACRO_PDC=aktiv
+PDC_SENSOR_VORN=4_sensoren
+PDC_SENSOR_HINTEN=4_sensoren
+ZIN_SEMI_PERMANENT_DISPLAYS_PDC_PMA=aktiv
+# --- automatic air conditioning
+IHKA_VARIANTE=ihka_basis_l4
+ZIN_SEMI_PERMANENT_DISPLAYS_CLIMATE=aktiv
+# --- km speedometer
+DEFAULT_WEG_EINHEIT=km
+# --- Active Cruise Control with Stop&Go
+ACC_SGN=aktiv
+HUD_SPEEDCONTROL=aktiv
+# --- Parking Assistant
+MACRO_PMA_EINPARKEN=gen1
+COMMUNICATION_PARKMASTER=gen1
+# --- Navigation system Professional
+NAVI_VARIANTE=ece
+FBM_NAVI=aktiv
+SETTINGS_TIME_AUTOMATIC=navigation
+ZIN_SEMI_PERMANENT_DISPLAYS_NAVI=aktiv
+DISPLAY_SIZE_RESOLUTION=10_25_1280x480
+DISPLAY_VARIANTE=breites_display
+# --- Head-Up Display
+HUD_GENERATION=apix
+HUD_ACTIVATION=aktiv
+HUD_POSITION=aktiv
+HUD_ROTATION=aktiv
+HUD_ENTERTAINMENTLIST=aktiv
+HUD_DISTANCE_INFO=aktiv
+NAVI_HUD_AVAILABLE=aktiv
+COMINGSTREET_KOMBI_HUD=aktiv
+JUNCTION_VIEW_HUD=aktiv
+# --- ConnectedDrive services
+CONNECTED_DRIVE=aktiv
+ONLINE_SERVICES=aktiv
+ONLINE_BROWSER=nur_bmw_online_aktiv
+# --- Real Time Traffic Information
+NAVI_TRAFFIC_INFO_MAP=aktiv
+# --- BMW Apps
+API_TYPE=nbt
+A4A_REMOTE_APPS=aktiv
+# --- enhanced telephony with USB
+PHONE_TYPE=internal_phone
+BT_MODUL_ON_OFF=aktiv
+TWO_PHONES_PARALLEL=aktiv
+CE_DEVICE_SPEECH_RECOGNITION=aktiv
+PHONE_CONFERENCE_CALL=aktiv
+PHONE_RESPONSE_HOLD=aktiv
+USB_AVAILABLE=aktiv
+CDMM_USB_AUDIO=all
+ZIN_SEMI_PERMANENT_DISPLAYS_TELEPHONE=aktiv
+ZIN_SEMI_PERMANENT_DISPLAYS_USB_BLUETOOTH=aktiv
+AUDIO_PLAYER_ON_OFF=aktiv
+API_MTP_EIN_AUS=aktiv
+API_IPOD_EIN_AUS=aktiv
+API_USB_READ_WRITE=aktiv
+API_MSD_EIN_AUS=aktiv
+CDMM_USB_COVER_ART=aktiv
+CDMM_USB_COVER_ART_IPOD=aktiv
+# --- instrument cluster with extended contents
+GUIDING_KOMBI_HUD=l6_kombi_hud
+# --- Europe
+COUNTRY=ece
+RADIO_COUNTRY=ece
+# --- Speed Limit Info
+HUD_VZA=aktiv
+SLI_NAVI_DISPLAY=aktiv
+# --- LED headlights (E-word)
+HEADLIGHT_SETTING=aktiv
+LIGHT_CONTROL=aktiv
+DAYDRIVING_LIGHT=standard
+WELCOME_LIGHT=aktiv
+
+# --- remote HMI (mods: list and drawing in the cluster)
+REMOTE_HMI=aktiv
+TERMINAL_UI=aktiv

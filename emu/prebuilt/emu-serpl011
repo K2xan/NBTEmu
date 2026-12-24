@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stand-in for devc-serpl011-pci (starter process 12): the NBT's UARTs on the ST ConneXt companion chip
+# (/dev/ser2 .. /dev/ser4) do not exist in QEMU.
+#   /dev/ser3, /dev/ser4 (used by dev-tuner-dab and srv-siriustuner): classic 16550 UARTs that runner/live.ps1 adds as
+#       -device isa-serial,iobase=0x3e8,irq=5 / iobase=0x2e8,irq=7 (+ -parallel none), each a TCP socket on 127.0.0.1
+#       port 5563 / 5564 that the NBTemu window bridges (Serial tab, runner\live\serial-serN.log).
+#       ISA, not PCI: interrupts of PCI cards (e.g. pci-serial-4x) never reach drivers in this guest; QEMU allows four
+#       ISA UARTs and COM1 (console) + COM2 (window input, /dev/ser9) are taken.
+#   /dev/ser2 (no process of the firmware uses it): emu-stubdev, so the starter's SSP_SERIAL component is complete.
+# Raw (-E), no hardware flow control (-F): QEMU's socket chardevs never raise CTS.
+devc-ser8250 -b115200 -E -F -u3 0x3e8,5 -u4 0x2e8,7
+/boot/bin/emu-stubdev /dev/ser2 &
+echo "emu-serpl011: /dev/ser3 = UART 0x3e8 irq 5, /dev/ser4 = UART 0x2e8 irq 7, /dev/ser2 = stub" > /dev/ser1
+exit 0

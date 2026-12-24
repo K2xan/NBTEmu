@@ -1,0 +1,20 @@
+# NBTemu: the firmware's own sshd (/bin/sshd, OpenSSH 5.2) started by tests/live.sh on port 2022 (QEMU forwards
+# 127.0.0.1:2222 on Windows to it).  Same settings as the firmware's /etc/ssh/sshd_config, but the login key is the
+# emulator's (runner\ssh\nbtemu_rsa.pub, copied into the boot image as /boot/bin/emu-ssh-keys) and no password login.
+Protocol 2
+Port 2022
+# the firmware's /etc/ssh host keys, copied to RAM with mode 0600 by tests/live.sh (on the rootfs they are 0755)
+HostKey /dev/shmem/emu-ssh_host_rsa_key
+HostKey /dev/shmem/emu-ssh_host_dsa_key
+LoginGraceTime 600
+PermitRootLogin yes
+StrictModes no
+PubkeyAuthentication yes
+AuthorizedKeysFile /boot/bin/emu-ssh-keys
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+UsePrivilegeSeparation no
+PermitUserEnvironment yes
+UseDNS no
+PidFile /dev/shmem/emu-sshd.pid
+Subsystem	sftp	/usr/libexec/sftp-server

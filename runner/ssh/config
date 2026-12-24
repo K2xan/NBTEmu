@@ -1,0 +1,13 @@
+# SSH into the emulated head unit (NBTemu-Live must be running):  ssh -F runner\ssh\config nbt
+# The HU runs OpenSSH 5.2: it only has ssh-rsa (SHA-1) host keys and signatures, and the hmac-sha1 MAC, which newer clients turn off by default.
+Host nbt
+    HostName 127.0.0.1
+    Port 2222
+    User root
+    IdentityFile runner/ssh/nbtemu_rsa
+    IdentitiesOnly yes
+    MACs +hmac-sha1
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa
+    UserKnownHostsFile runner/ssh/known_hosts
+    StrictHostKeyChecking accept-new
