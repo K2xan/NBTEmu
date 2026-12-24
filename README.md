@@ -50,6 +50,7 @@ Then:
 |---|---|
 | iDrive screen, controller, menus | yes |
 | 6WB cluster and head-up display | yes: speed, revs, gear, warnings, lists from the head unit |
+| Equipment of the car | selectable: ACC, lane assist, collision warning, night vision, start/stop, shift lights, road signs, HUD and more; petrol or diesel; nine body styles; driving modes; BMW or M50d welcome picture |
 | Simulated driving | yes, in the window. *Start demo drive* follows a sample route |
 | Turn directions in the cluster | yes, with [nbt-aacp](https://github.com/valinet/nbt-aacp) installed; no phone needed |
 | Steering-wheel roller (lists on the HUD) | yes, if iDrive has a list for the current source. There is no radio reception, so use *Go to saved stations* first |

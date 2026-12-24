@@ -98,6 +98,10 @@ Remove-Item (Join-Path $Live 'console.log') -ErrorAction SilentlyContinue      #
 trap { foreach ($x in $kombi, $qemu) { if ($x -and -not $x.HasExited) { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } }; break }
 $T0 = Get-Date; $qemu = Start-HeadUnit
 
+# Windows' ssh.exe refuses the login key when other users of this PC may read it, as in a folder like C:\NBTemu: only this user, SYSTEM and Administrators
+$key = Join-Path $PSScriptRoot 'ssh\nbtemu_rsa'
+if (Test-Path $key) { & "$env:SystemRoot\System32\icacls.exe" $key /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F" '*S-1-5-18:F' '*S-1-5-32-544:F' /remove:g '*S-1-5-32-545' '*S-1-5-11' '*S-1-1-0' | Out-Null }
+
 # BMW's instrument cluster + head-up display software (kombi\), shown in the window's cluster card
 $kombi = & (Join-Path $Root 'kombi\start.ps1')
 

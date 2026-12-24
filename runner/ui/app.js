@@ -302,7 +302,32 @@ $('hudDemo').addEventListener('click', () => {
 KOMBI.attach($('icView'), $('hudView'));
 KOMBI.onstate = s => { $('icState').textContent = s.state ? `BMW 6WB software running · ${s.fps} fps` : 'cluster software not running'; };
 seg('icSeg', v => { $('icCard').dataset.show = v; });
-seg('simSel', v => { CAR.s.sel = v; }); seg('simMode', v => { CAR.s.mode = v; });
+seg('simSel', v => { CAR.s.sel = v; }); seg('simAssist', v => { CAR.s.assist = v; }); seg('simLane', v => { CAR.s.lane = +v; }); seg('simAhead', v => { CAR.s.ahead = +v; });
+const selShow = () => document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === CAR.s.sel));
+$('simUp').addEventListener('click', () => { CAR.shift(1); selShow(); }); $('simDown').addEventListener('click', () => { CAR.shift(-1); selShow(); });
+$('simRear').addEventListener('change', e => { CAR.s.rear = e.target.value; }); $('simPass').addEventListener('change', e => { CAR.s.pass = +e.target.value; });
+$('simNivi').addEventListener('change', e => { CAR.s.nivi = e.target.value; }); seg('simNiviPos', v => { CAR.s.niviPos = +v; });
+$('simDist').addEventListener('input', e => { CAR.s.dist = +e.target.value; });
+$('simBc').addEventListener('click', () => { CAR.s.bc = true; setTimeout(() => { CAR.s.bc = false; }, 200); });
+$('simLang').addEventListener('change', e => { CAR.s.lang = e.target.value; }); $('simUnits').addEventListener('change', e => { CAR.s.units = e.target.value; });
+$('simWarn').addEventListener('change', e => { CAR.s.warn = e.target.value; $('simWarnNo').value = ''; });
+$('simWarnNo').addEventListener('change', e => { const v = e.target.value.trim(); $('simWarn').value = ''; CAR.s.warn = /^[0-9a-f]{1,4}$/i.test(v) ? v.toLowerCase().padStart(4, '0') : ''; });
+const lvlBtns = document.querySelectorAll('[data-warnlvl]'); lvlBtns.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.warnlvl; CAR.s.brakeWarn = CAR.s.brakeWarn === n ? 0 : n; lvlBtns.forEach(x => x.classList.toggle('on', +x.dataset.warnlvl === CAR.s.brakeWarn)); }));
+/* equipment: a change reaches the cluster with the next signals (kombi.js, coding) */
+{ const e = EQUIP.e, put = () => EQUIP.save();
+  for (const [v, n] of EQUIP.BODY) $('eqBody').add(new Option(n, v)); $('eqBody').value = e.body; $('eqBody').addEventListener('change', x => { e.body = x.target.value; put(); });
+  for (const [id, k, l] of [['eqLogo', 'logo', EQUIP.LOGO], ['eqModes', 'modes', EQUIP.MODES]]) { for (const [v, n] of l) $(id).add(new Option(n, v)); $(id).value = e[k]; $(id).addEventListener('change', x => { e[k] = x.target.value; put(); }); }
+  $('eqFuel').value = e.diesel ? '1' : ''; $('eqFuel').addEventListener('change', x => { e.diesel = !!x.target.value; put(); });
+  for (const [k, n] of EQUIP.LIST) { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = e[k]; c.addEventListener('change', () => { e[k] = c.checked; put(); }); l.append(c, ' ' + n); $('eqList').append(l); } }
+/* any signal of the cluster firmware by its name; the emulator ignores a wrong length, so check it here */
+{ let len = null; const load = async () => { if (len) return true; try { const t = await (await fetch(KOMBI.base + '/signals')).text(), m = {}; for (const l of t.split('\n')) { const [n, c] = l.split(' '); if (n) m[n] = +c; } if (!Object.keys(m).length) return false; len = m; $('sigNames').append(...Object.keys(m).sort().map(n => new Option(`${m[n]} bytes`, n))); return true; } catch { return false; } };
+  $('sigName').addEventListener('focus', load); $('sigName').addEventListener('input', async e => { await load(); const n = len && len[e.target.value]; if (n) $('sigInfo').textContent = `${n} byte${n > 1 ? 's' : ''}`; });
+  const send = async () => { const n = $('sigName').value.trim(), h = $('sigHex').value.replace(/\s/g, '').toLowerCase(), i = $('sigInfo');
+    if (!await load()) { i.textContent = 'The cluster is not running.'; return; } if (!len[n]) { i.textContent = 'The cluster has no signal with this name.'; return; }
+    if (!/^[0-9a-f]*$/.test(h) || h.length !== 2 * len[n]) { i.textContent = `This signal needs ${len[n]} byte${len[n] > 1 ? 's' : ''} (${2 * len[n]} hex digits).`; return; }
+    KOMBI.set(n, h); i.textContent = 'Held: ' + Object.keys(KOMBI.extra).join(', '); };
+  $('sigSend').addEventListener('click', send); $('sigHex').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+  $('sigClear').addEventListener('click', () => { const l = Object.keys(KOMBI.extra); if (l.length) fetch(KOMBI.base + '/signal', { method: 'POST', body: l.map(n => `${n} ${'00'.repeat(len[n])}`).join('\n') }).catch(() => {}).then(() => { for (const n of l) KOMBI.set(n, null); }); $('sigInfo').textContent = 'Released: back to what the simulated car sends, the rest to 0.'; }); } seg('simMode', v => { CAR.s.mode = v; });
 /* directions of the sample route -> nbt-aacp on the head unit, once a second, as its phone session would write them (NbtHost.cs, tools/mods/nav_guest.sh) */
 let navTimer = 0;
 const NAV_HINT = $('navInfo').textContent;
@@ -319,7 +344,8 @@ function navEnd(code) {                 // the connection ended by itself
 $('simNav').addEventListener('click', () => navSet(!navTimer));
 $('simAuto').addEventListener('click', () => { const s = CAR.s; s.auto = !s.auto; NAV.reset(); navSet(s.auto); if (s.auto) { s.on = true; s.sel = 'D'; $('simEngine').textContent = 'Engine off'; document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === 'D')); } else { s.cruise = 0; $('simLimit').value = String(s.limit); }
   $('simAuto').textContent = s.auto ? 'Stop demo drive' : 'Start demo drive'; $('simCruise').value = 0; $('simCruiseV').textContent = 'off'; });
-$('simEngine').addEventListener('click', () => { CAR.s.on = !CAR.s.on; $('simEngine').textContent = CAR.s.on ? 'Engine off' : 'Engine on'; });
+$('simEngine').addEventListener('click', () => { CAR.s.on = !CAR.s.on; CAR.s.door = 0; $('simEngine').textContent = CAR.s.on ? 'Engine off' : 'Engine on'; });
+$('simDoor').addEventListener('click', () => { const s = CAR.s; if (s.auto) $('simAuto').click(); s.on = false; s.speed = 0; s.door = 0; $('simEngine').textContent = 'Engine on'; setTimeout(() => { if (!s.on) s.door = 1; }, 100); });
 $('simCruise').addEventListener('input', e => { CAR.s.cruise = CAR.s.auto ? CAR.s.cruise : +e.target.value; $('simCruiseV').textContent = +e.target.value ? e.target.value + ' km/h' : 'off'; });
 $('simLimit').addEventListener('change', e => { CAR.s.limit = +e.target.value; });
 $('simFuel').addEventListener('input', e => { CAR.s.fuel = e.target.value / 100; });

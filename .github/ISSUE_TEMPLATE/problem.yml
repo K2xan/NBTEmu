@@ -15,7 +15,7 @@ body:
     id: version
     attributes:
       label: NBTemu version
-      placeholder: "0.1.2 (in the file VERSION)"
+      placeholder: "0.1.3 (in the file VERSION)"
     validations:
       required: true
   - type: input

@@ -15,6 +15,10 @@ static void ev_add(u64 at, int kind, int id, const u8 *d, int len) {
     struct ev *e = &evq[k]; memset(e, 0, sizeof *e); e->at = at; e->kind = kind; e->id = id; e->len = len; if (len) memcpy(e->d, d, len); evt = (evt + 1) % 4096;
 }
 static int sig_find(const char *n, int *len) { char b[160]; int i; snprintf(b, sizeof b, "PDURouter_write_%s", n); u32 a = symaddr(b); if (a < 0x80000000u) return -1; for (i = 0; i < 382; i++) if (gw(a_tab + 20 * i + 16) == a) { *len = gw(a_tab + 20 * i + 4); return i; } return -1; }
+/* own layouts: "<address> <hex bytes>" per line; the file of option -Y is taken over once, before the first picture is made */
+static const char *opt_Y;
+static void poke(const char *l) { char *e; unsigned v; u32 a = strtoul(l, &e, 16); while (*e == ' ') e++; if (a - 0x80000000u >= RAMSZ - 4096) return; for (; sscanf(e, "%2x", &v) == 1 && e[1]; e += 2) *host(a++ & 0x1fffffff) = v; }
+static void poke_load(void) { char l[4000]; FILE *f = opt_Y ? fopen(opt_Y, "r") : NULL; opt_Y = NULL; if (!f) return; while (fgets(l, sizeof l, f)) if (l[0] != '#') poke(l); fclose(f); }
 static void sig_load(void) {
     static int done; char l[700], n[120], h[560]; double t; FILE *f; if (done || !opt_S || !(f = fopen(opt_S, "r"))) { done = 1; return; } done = 1;
     while (fgets(l, sizeof l, f)) { u8 d[256]; int k = 0, len, id; if (l[0] == '#' || sscanf(l, "%lf %119s %559s", &t, n, h) != 3) continue; unsigned v; while (k < 255 && sscanf(h + 2 * k, "%2x", &v) == 1) { d[k++] = v; if (!h[2 * k]) break; }
@@ -70,7 +74,7 @@ static int ipc_call(u32 at) {
         ipc_ret(0); return 1; }
     if (at == a_tx) { u32 id = (u32)r[4] & 0xffff, p = r[5]; if (opt_i) { char b[80]; const char *s = "?"; (void)b; fprintf(stderr, "[%llu] signal out %u: %08x %08x\n", (unsigned long long)icount, id, gw(p), gw(p + 4)); } ipc_ret(0); return 1; }
     if (at == a_get) {
-        if (!a_tab) { ipc_table(); can_find(); sig_load(); }
+        if (!a_tab) { ipc_table(); can_find(); sig_load(); poke_load(); }
         if (can_on && !inj && icount >= can_t) { can_t = icount + 24000000; can_gear(); }
         if (inj) { r[4] = save_a0; r[31] = save_ra; inj = 0; }
         if (evh != evt && evq[evh].at <= icount) { struct ev *e = &evq[evh]; evh = (evh + 1) % 4096; if (e->kind == 5) { memcpy(most_reg, e->d, e->len); most_nreg = e->len; most_ring(); return 2; } if (e->kind == 6) { most_in(e->d, e->len); return 2; } memcpy(scratch, e->d, 256); save_a0 = r[4]; save_ra = r[31]; inj = 1;

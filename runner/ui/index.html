@@ -144,17 +144,43 @@
 
       <div class="pane" id="pane-hud">
         <div class="group"><div class="group-h">Drive <span class="muted small">(hold W = throttle, S = brake)</span></div>
-          <div class="row"><button class="btn" id="simAuto">Start demo drive</button><button class="btn" id="simEngine">Engine off</button><button class="btn" id="simGas">Throttle</button><button class="btn" id="simBrake">Brake</button></div>
+          <div class="row"><button class="btn" id="simAuto">Start demo drive</button><button class="btn" id="simEngine">Engine off</button><button class="btn" id="simDoor" title="Switches the engine off, wakes the car up and opens the door">Open door (welcome)</button><button class="btn" id="simGas">Throttle</button><button class="btn" id="simBrake">Brake</button></div>
           <div class="row"><button class="btn" id="simNav">Route directions</button><span class="muted small" id="navInfo">Sample directions in the cluster. Needs nbt-aacp on the head unit. Comes on with the demo drive.</span></div>
           <div class="row"><label class="simr">Hold speed <input type="range" id="simCruise" min="0" max="250" step="5" value="0"><span class="mono" id="simCruiseV">off</span></label></div>
-          <div class="seg wide" id="simSel"><button data-v="P">P</button><button data-v="R">R</button><button data-v="N">N</button><button data-v="D" class="on">D</button></div>
-          <div class="seg wide" id="simMode"><button data-v="eco">Eco Pro</button><button data-v="comfort" class="on">Comfort</button><button data-v="sport">Sport</button></div>
+          <div class="seg wide" id="simSel"><button data-v="P">P</button><button data-v="R">R</button><button data-v="N">N</button><button data-v="D" class="on">D</button><button data-v="S">S</button><button data-v="M">M</button></div>
+          <div class="row"><button class="btn" id="simUp">Gear +</button><button class="btn" id="simDown">Gear −</button><span class="muted small">Shifts by hand (M).</span></div>
+          <div class="seg wide" id="simMode"><button data-v="eco">Eco Pro</button><button data-v="comfort+">Comfort+</button><button data-v="comfort" class="on">Comfort</button><button data-v="sport">Sport</button><button data-v="sport+">Sport+</button></div>
         </div>
         <div class="group"><div class="group-h">Signals</div>
           <div class="row">
-            <button class="btn on" data-sim="hudOn">HUD</button></div>
+            <button class="btn on" data-sim="hudOn">HUD</button><button class="btn" data-sim="belt">Seat belt</button><button class="btn" data-sim="night">Night</button><button class="btn" id="simBc">Trip computer</button></div>
+          <div class="row"><label class="simr">Message <select class="sersel" id="simWarn"><option value="">none</option><option value="000f">Door open, front left</option><option value="000e">Door open, front right</option><option value="0010">Door open, rear left</option><option value="0011">Door open, rear right</option><option value="0012">Bonnet open</option><option value="0013">Boot open</option><option value="001b">Oil at minimum</option><option value="0018">Brake system</option><option value="0015">Starter/ignition</option><option value="0078">Low beam left</option><option value="0029">Service due</option></select></label>
+            <label class="simr">or number <input type="text" class="sersel" id="simWarnNo" size="4" maxlength="4" placeholder="hex" title="Check Control number, hexadecimal"></label></div>
+          <div class="row"><label class="simr">Language <select class="sersel" id="simLang"><option value="">from head unit</option><option value="01">German</option><option value="02">English</option></select></label>
+            <label class="simr">Units <select class="sersel" id="simUnits" title="USA: also °F, am/pm, mpg and American road signs"><option value="">from head unit</option><option value="km">km/h</option><option value="mph">mph (UK)</option><option value="us">mph (USA)</option></select></label>
+            <label class="simr">Rear seats <select class="sersel" id="simRear"><option value="">empty</option><option value="belted">all belted</option><option value="open">one belt open</option></select></label></div>
           <div class="row"><label class="simr">Speed limit <select class="sersel" id="simLimit"><option value="0">none</option><option>30</option><option>50</option><option>70</option><option>80</option><option>100</option><option>120</option><option>130</option></select></label>
+            <label class="simr">Overtaking <select class="sersel" id="simPass"><option value="0">no sign</option><option value="1">not allowed</option><option value="2">allowed again</option></select></label>
             <label class="simr">Fuel <input type="range" id="simFuel" min="0" max="100" value="62"></label></div>
+        </div>
+        <div class="group"><div class="group-h">Driver assistance</div>
+          <div class="seg wide" id="simAssist"><button data-v="off" class="on">Off</button><button data-v="cruise">Cruise</button><button data-v="acc">ACC</button><button data-v="limit">Limiter</button><button data-v="hdc">Hill descent</button></div>
+          <div class="row"><label class="simr">Distance <input type="range" id="simDist" min="1" max="4" value="3"></label><button class="btn" data-sim="standby" title="The set speed turns orange, as after braking">Standby</button></div>
+          <div class="row"><span class="simr">Car ahead</span><span class="seg" id="simAhead"><button data-v="0" class="on">None</button><button data-v="1">Yes</button><button data-v="2">Too close</button><button data-v="3">Take over!</button></span></div>
+          <div class="seg wide" id="simLane"><button data-v="0" class="on">No lane</button><button data-v="1">Lines</button><button data-v="2">Lane found</button><button data-v="3">Steering</button></div>
+          <div class="row"><button class="btn" data-warnlvl="3">Collision: early</button><button class="btn" data-warnlvl="2">Collision: urgent</button></div>
+          <div class="row"><label class="simr">Night vision <select class="sersel" id="simNivi"><option value="">nothing</option><option value="person">person</option><option value="animal">animal</option></select></label><span class="seg" id="simNiviPos"><button data-v="4">Left</button><button data-v="2" class="on">Middle</button><button data-v="6">Right</button></span><button class="btn" data-sim="niviNow">Danger</button></div>
+          <div class="muted small">The set speed is "Hold speed" above. Shows only what the car has (Equipment).</div>
+        </div>
+        <div class="group"><div class="group-h">Equipment <span class="muted small">(the cluster's coding, changes at once)</span></div>
+          <div class="row"><label class="simr">Car <select class="sersel" id="eqBody"></select></label><label class="simr">Engine <select class="sersel" id="eqFuel"><option value="">petrol</option><option value="1">diesel</option></select></label>
+            <label class="simr">Badge <select class="sersel" id="eqLogo"></select></label></div>
+          <div class="row"><label class="simr">Driving modes <select class="sersel" id="eqModes"></select></label></div>
+          <div class="eqlist" id="eqList"></div>
+        </div>
+        <div class="group"><div class="group-h">Any cluster signal <span class="muted small">(for development)</span></div>
+          <div class="row"><input type="text" class="sersel sigin" id="sigName" list="sigNames" placeholder="signal name"><datalist id="sigNames"></datalist><input type="text" class="sersel mono" id="sigHex" size="14" placeholder="hex bytes"></div>
+          <div class="row"><button class="btn" id="sigSend">Send and hold</button><button class="btn" id="sigClear">Release all</button><span class="muted small" id="sigInfo">Replaces what the simulated car sends.</span></div>
         </div>
         <div class="group"><div class="group-h">Steering wheel <span class="muted small">(opens the head unit's list on the head-up display)</span></div>
           <div class="row"><button class="btn" data-mfl="up">Roller up</button><button class="btn" data-mfl="push">Press roller</button><button class="btn" data-mfl="down">Roller down</button></div>

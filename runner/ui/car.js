@@ -38,8 +38,12 @@ const NAV = (() => {
 const CAR = (() => {
   const RATIO = [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], FINAL = 2.81, CIRC = 2.05, IDLE = 720;
   const s = { on: true, speed: 0, rpm: IDLE, gear: 1, sel: 'D', throttle: 0, brake: 0, cruise: 0, auto: false, fuel: 0.62, oil: 60, odo: 123456, trip: 0,
-              avg: 6.4, limit: 0, mode: 'comfort', left: false, right: false, high: false, outside: 8, hudOn: true, t: 0, power: 0 };   // power: -1 full braking .. 1 full throttle
-  let shiftT = 0;
+              avg: 6.4, avgv: 48, limit: 0, mode: 'comfort', left: false, right: false, high: false, outside: 8, hudOn: true, t: 0, power: 0,
+              stop: false, gain: 0, assist: 'off', dist: 3, ahead: 0, standby: false, lane: 0, brakeWarn: 0, nivi: '', niviPos: 2, niviNow: false, warn: '', belt: false, rear: '', pass: 0,
+              door: 0, night: false, units: '', lang: '', bc: false };     // power: -1 full braking .. 1 full throttle
+  let shiftT = 0, stand = 0;
+  const limit = () => EQUIP.e.diesel ? 5400 : 7000, fwd = () => s.sel === 'D' || s.sel === 'S' || s.sel === 'M';
+  function shift(d) { if (!fwd()) return; s.sel = 'M'; const g = s.gear + d; if (g >= 1 && g <= 8 && rpmAt(s.speed, g) < limit()) { s.gear = g; shiftT = 0.45; } }
   const rpmAt = (v, g) => v / 3.6 / CIRC * 60 * RATIO[g - 1] * FINAL;
   function step(dt) {
     s.t += dt;
@@ -47,28 +51,47 @@ const CAR = (() => {
     if (s.auto) { s.cruise = NAV.target(); s.limit = NAV.step().v; }
     let thr = s.throttle, brk = s.brake;
     if ((s.cruise > 0 || s.auto) && !thr && !brk) { const e = s.cruise - s.speed; thr = Math.max(0, Math.min(1, e * 0.12 + s.speed / 420)); brk = e < -2 ? Math.min(0.5, -e * 0.03) : 0; }
-    if (s.sel !== 'D') thr = s.sel === 'R' && s.speed < 25 ? thr * 0.4 : 0;
+    if (fwd() && rpmAt(s.speed, s.gear) > limit() - 100) thr = 0;
+    if (!fwd()) thr = s.sel === 'R' && s.speed < 25 ? thr * 0.4 : 0;
     { const p = thr - Math.min(1, brk * 2) - (!thr && !brk && s.speed > 5 ? 0.12 : 0); s.power += (p - s.power) * Math.min(1, dt * 6); }
-    const v = s.speed / 3.6, drive = s.sel === 'D' || s.sel === 'R';
+    const v = s.speed / 3.6, drive = fwd() || s.sel === 'R', sporty = s.mode === 'sport' || s.mode === 'sport+' || s.sel === 'S';
     const acc = (drive ? thr * Math.min(4.6, 95 / Math.max(6, v)) : 0) - 0.12 - 0.00042 * v * v - brk * 8.5;
     s.speed = Math.max(0, Math.min(250, s.speed + acc * 3.6 * dt));
     if (s.sel === 'P') s.speed = Math.max(0, s.speed - 40 * dt);
     shiftT -= dt;
-    if (s.sel === 'D' && shiftT <= 0) {
-      const up = 1700 + thr * 2500 + (s.mode === 'sport' ? 700 : 0), down = 1050 + thr * 900 + (s.mode === 'sport' ? 400 : 0);
+    if ((s.sel === 'D' || s.sel === 'S') && shiftT <= 0) {
+      const up = 1700 + thr * 2500 + (sporty ? 700 : 0), down = 1050 + thr * 900 + (sporty ? 400 : 0);
       if (s.gear < 8 && rpmAt(s.speed, s.gear) > up) { s.gear++; shiftT = 0.45; }
       else if (s.gear > 1 && rpmAt(s.speed, s.gear) < down && rpmAt(s.speed, s.gear - 1) < up - 150) { s.gear--; shiftT = 0.3; }
     }
-    if (s.sel !== 'D') s.gear = 1;
-    const target = Math.max(IDLE + (s.sel === 'D' ? thr * 500 : s.throttle * 3200), drive ? rpmAt(s.speed, s.gear) : 0);
-    s.rpm += (Math.min(5400, target) - s.rpm) * Math.min(1, dt * 9);
+    if (!fwd()) s.gear = 1;
+    // start/stop: the engine stops while the car is held at a standstill with the brake (or by the demo drive at its end), not in Sport
+    stand = EQUIP.e.msa && fwd() && !sporty && s.speed < 0.3 && !thr && (s.brake || s.auto && NAV.target() < 1) ? stand + dt : 0; s.stop = stand > 1.2;
+    const target = s.stop ? 0 : Math.max(IDLE + (fwd() ? thr * 500 : s.throttle * 3200), drive ? rpmAt(s.speed, s.gear) : 0);
+    s.rpm += (Math.min(limit(), target) - s.rpm) * Math.min(1, dt * 9);
     s.oil += ((92 + thr * 14) - s.oil) * dt * 0.02;
-    const km = s.speed / 3600 * dt; s.odo += km; s.trip += km; if (s.sel !== 'R') NAV.move(km * 1000, dt);
+    const km = s.speed / 3600 * dt; s.odo += km; s.trip += km; if (s.mode === 'eco') s.gain += km * 0.08; if (s.sel !== 'R') NAV.move(km * 1000, dt);
     s.fuel = Math.max(0, s.fuel - km * s.avg / 100 / 70);
+    if (s.speed > 1) s.avgv += (s.speed - s.avgv) * dt * 0.01;
     if (s.speed > 5) s.avg += ((3.2 + thr * 14) - s.avg) * dt * 0.01;
   }
   const range = () => Math.round(s.fuel * 70 / Math.max(3, s.avg) * 100 / 10) * 10;
-  return { s, step, range };
+  return { s, step, range, shift, limit };
+})();
+
+/* ---- equipment: what the car has.  kombi.js makes the cluster's coding data from it, and the cluster takes it while it runs ---- */
+const EQUIP = (() => {
+  const LIST = [                                            // key, name, fitted at first
+    ['cruise', 'Cruise control', 1], ['acc', 'Active cruise control (distance bars)', 1], ['sld', 'Speed limiter', 1], ['hdc', 'Hill descent control', 1], ['lane', 'Lane and traffic assist', 1],
+    ['ibrake', 'Collision warning', 1], ['nivi', 'Night vision', 1], ['sign', 'Road signs (speed limit, no overtaking)', 1], ['msa', 'Start/stop', 1], ['eco', 'Eco Pro foresight and gained range', 1],
+    ['shift', 'Shift lights (Sport)', 1], ['power', 'Power gauge (Sport)', 1], ['zoom', 'Number zoom', 1], ['rear3', 'Rear seat belts: three seats (off = two)', 1], ['digi', 'Digital speed', 1], ['hud', 'Head-up display', 1]];
+  const BODY = [['5', '5 Series Touring'], ['4', '5 Series saloon'], ['2', '5 Series Gran Turismo'], ['6', '6 Series coupé'], ['7', '6 Series convertible'], ['1', '6 Series Gran Coupé'], ['3', '7 Series'], ['9', 'X5'], ['a', 'X6']];
+  const LOGO = [['0', 'BMW'], ['1', 'M550d'], ['2', 'M50d'], ['8', 'X5 M50d'], ['9', 'X6 M50d']];              // welcome picture, and the badge in the rev counter
+  const MODES = [['5', 'Sport+, Sport, Comfort, Comfort+, Eco Pro'], ['3', 'Sport+, Sport, Comfort, Eco Pro'], ['4', 'Sport, Comfort, Eco Pro'], ['2', 'Sport+, Sport, Comfort, Comfort+'], ['1', 'Sport+, Sport, Comfort'], ['0', 'no list']];
+  const e = { body: '5', diesel: false, logo: '0', modes: '5' }; for (const [k, , d] of LIST) e[k] = !!d;
+  try { Object.assign(e, JSON.parse(localStorage.getItem('nbtemu.equip') || '{}')); } catch { }
+  const save = () => { try { localStorage.setItem('nbtemu.equip', JSON.stringify(e)); } catch { } };
+  return { LIST, BODY, LOGO, MODES, e, save };
 })();
 
 /* ---- the head unit's cluster list ---- */

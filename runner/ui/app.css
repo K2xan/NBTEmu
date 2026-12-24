@@ -126,3 +126,8 @@ body.full .display { flex: 1; display: grid; place-items: center; padding: 0; ba
 .simr { display: flex; align-items: center; gap: 8px; font-size: 13px; } .simr input[type=range] { accent-color: var(--accent2); }
 .btn.on { background: var(--accent); border-color: var(--accent2); color: #fff; } #pane-hud .row { flex-wrap: wrap; } #pane-hud .seg.wide { margin-top: 8px; }
 .side-foot .btn { padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+
+/* equipment list */
+.eqlist { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; }
+.eqlist label { display: flex; gap: 6px; align-items: center; }
+.sigin { flex: 1; min-width: 0; }

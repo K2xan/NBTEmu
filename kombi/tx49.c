@@ -3,7 +3,7 @@
  *
  *   kombi-emu [-n Minstr] [-t] [-m] [-b addr] [-d addr:len:file] addr=image ...
  *     -n   stop after so many million instructions      -m   log every device register access (default: first per address)
- *     -L   live mode on this port (live.h)                -w   folder with the web page        -S  signal script (ipc.h)
+ *     -L   live mode on this port (live.h)                -w   folder with the web page        -S  signal script (ipc.h)   -Y  layout file (ipc.h)
  *     -b   trace the calls that reach addr (repeatable)  -d   dump memory to a file at the end
  * Firmware images come from the user's own psdzdata (tools/kombi/unpack.py); nothing of them is contained here. */
 #include <stdio.h>
@@ -306,7 +306,7 @@ int main(int c, char **v) {
     for (i = 1; i < c; i++) {
         if (!strcmp(v[i], "-P")) opt_P = 1; else if (!strcmp(v[i], "-L")) { live_port = atoi(v[++i]); limit = ~0ull; } else if (!strcmp(v[i], "-w")) live_www = v[++i]; else if (!strcmp(v[i], "-n")) limit = strtoull(v[++i], 0, 0) * 1000000ull; else if (!strcmp(v[i], "-m")) opt_m = 1; else if (!strcmp(v[i], "-g")) opt_g = 1; else if (!strcmp(v[i], "-b")) { u32 a = symaddr(v[++i]); if (a - 0x80000000u < RAMSZ) bpmap[(a & 0x1fffffff) >> 5] |= 1 << ((a >> 2) & 7); else fprintf(stderr, "no symbol %s\n", v[i]); }
         else if (!strcmp(v[i], "-s")) { FILE *fp = fopen(v[++i], "r"); char n[200]; u32 a, y; syms = malloc(40000 * sizeof *syms); while (fp && fscanf(fp, "%x %x %199s", &a, &y, n) == 3 && nsyms < 40000) { syms[nsyms].a = a; syms[nsyms++].n = strdup(n); } if (fp) fclose(fp); curtask = symaddr("taskIdCurrent"); }
-        else if (!strcmp(v[i], "-S")) opt_S = v[++i]; else if (!strcmp(v[i], "-i")) opt_i = 1;
+        else if (!strcmp(v[i], "-S")) opt_S = v[++i]; else if (!strcmp(v[i], "-Y")) opt_Y = v[++i]; else if (!strcmp(v[i], "-i")) opt_i = 1;
         else if (!strcmp(v[i], "-T")) sscanf(v[++i], "%llu:%llu", (unsigned long long *)&trlo, (unsigned long long *)&trhi);
         else if (!strcmp(v[i], "-d")) dump[nd++] = v[++i];
         else { char *e; u32 a = strtoul(v[i], &e, 16) & 0x1fffffff; FILE *fp = fopen(e + 1, "rb"); u8 *h = host(a); if (!fp || !h) { fprintf(stderr, "cannot load %s\n", v[i]); return 1; } fread(h, 1, a < RAMSZ ? RAMSZ - a : ROMBASE + ROMSZ - a, fp); fclose(fp); }

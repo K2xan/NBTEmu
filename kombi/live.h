@@ -2,6 +2,7 @@
  *   GET  /frame?d=0&after=N   waits (max 1 s) for a picture newer than N.  d 0 = instrument cluster, 1 = head-up display
  *                             answer: 5 x u32 little endian {number, width, height, first row, rows} + RGBA rows that changed since N
  *   POST /signal              text, one "<signal> <hex bytes>" per line (names: GET /signals); append "!" to mark it invalid
+ *                             "#<address> <hex bytes>" writes to the cluster's memory: own layouts (tools/kombi/scene.py)
  *   GET  /signals             the list of signals the firmware knows: name and number of bytes
  *   POST /most                MOST messages for the cluster (format: ipc.h), one per line in hex; "ring <hex>" = list of FBlocks on the ring
  *   GET  /most?after=N        waits (max 1 s) for messages from the cluster with a number above N: "<number> <hex>" per line ("all=1": both ways, "<"/">")
@@ -60,7 +61,7 @@ static void live_frame(void) {
         for (y = 0; y < s->h; y++) if (memcmp(tmp + y * s->w, s->px + y * s->w, 4 * s->w)) { if (a < 0) a = y; b = y; }
         if (a < 0) continue; pthread_mutex_lock(&lk); memcpy(s->px + a * s->w, tmp + a * s->w, 4 * s->w * (b - a + 1)); s->seq++; s->y0[s->seq % HIST] = a; s->y1[s->seq % HIST] = b; pthread_cond_broadcast(&cv); pthread_mutex_unlock(&lk); } }
     if (inlen) { char *box, *l, *e; pthread_mutex_lock(&lk); box = malloc(inlen + 1); memcpy(box, inbox, inlen); box[inlen] = 0; inlen = 0; pthread_mutex_unlock(&lk);
-        for (l = box; l && *l; l = e) { char n[160], h[560]; int k = 0, len, id; unsigned v; u8 b[260]; e = strchr(l, '\n'); if (e) *e++ = 0; if (*l == '@') { most_line(l + 1); continue; } if (sscanf(l, "%159s %559s", n, h) != 2) continue;
+        for (l = box; l && *l; l = e) { char n[160], h[560]; int k = 0, len, id; unsigned v; u8 b[260]; e = strchr(l, '\n'); if (e) *e++ = 0; if (*l == '@') { most_line(l + 1); continue; } if (*l == '#') { poke(l + 1); continue; } if (sscanf(l, "%159s %559s", n, h) != 2) continue;
             while (k < 255 && sscanf(h + 2 * k, "%2x", &v) == 1) { b[k++] = v; if (!h[2 * k]) break; } if (!a_tab || (id = sig_find(n, &len)) < 0 || k != len) continue; b[k] = strchr(h, '!') != NULL; ev_add(icount, 1, id, b, len + 1); }
         free(box); }
     t = now(); due = t0 + (icount - i0) / 240e6; if (due > t) { nap(due - t); } else if (t - due > 0.25) { t0 = t; i0 = icount; }

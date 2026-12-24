@@ -8,9 +8,9 @@ import struct, sys, os
 from PIL import Image, ImageDraw
 import numpy as np
 def table(d, b=0x60):
-    end = struct.unpack_from('<I', d, b + 20)[0]; w = struct.unpack_from('<%dI' % (end // 4), d, b); r = {}
-    for i in range(7, len(w) - 1, 2): r[w[i]] = b + w[i + 1]
-    return r
+    """header: magic, size, version, 0, variants V, count N, V variant numbers; then N x {id, V offsets} (Resources_getBitmap_indexed); first variant"""
+    V, N = struct.unpack_from('<2I', d, b + 16); w = struct.unpack_from('<%dI' % (N * (V + 1)), d, b + 24 + 4 * V)
+    return {w[i]: b + w[i + 1] for i in range(0, len(w), V + 1) if w[i + 1]}
 def decode(d, o):
     i, h, w, f, n = struct.unpack_from('<4HI', d, o); p = o + 12; e = p + n; out = bytearray(); total = w * h * 3
     while p < e and len(out) < total:
@@ -27,10 +27,10 @@ if __name__ == '__main__':
         try: r = decode(d, o)
         except Exception as x: print(k, hex(o), x); continue
         if not r[4]: print('short', r[:4])
-        r[5].save('%s/%03d_%dx%d.png' % (sys.argv[2], *r[:3])); L.append(r)
+        r[5].save('%s/%04d_%dx%d.png' % (sys.argv[2], *r[:3])); L.append(r)
     print(len(L), 'bitmaps', {f: sum(r[3] == f for r in L) for f in {r[3] for r in L}})
     if len(sys.argv) > 3:
-        W = 1900; x = y = rh = 0; S = Image.new('RGBA', (W, 6000), (50, 54, 62, 255)); D = ImageDraw.Draw(S)
+        W = 1900; x = y = rh = 0; S = Image.new('RGBA', (W, 60000), (50, 54, 62, 255)); D = ImageDraw.Draw(S)
         for r in L:
             if r[0] <= 24: continue
             m = r[5]; m.thumbnail((150, 150))

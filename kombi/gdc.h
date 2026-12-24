@@ -20,12 +20,13 @@ static u32 tmr_count(int k) { return ev_tmr[k] ? (u32)((icount - tmr_t0[k]) / tm
 static u32 gdc_px(u32 p) { return p >> 8 | p << 24; }                                /* memory holds 0xRRGGBBAA */
 static void gdc_frame(int d, u32 *out, int W, int H) {
     static const u16 st[5] = { 0x10, 0x30, 0x48, 0x58, 0x230 }; u32 b = d ? 0xff0f0000 : 0xff1f0000; int l, x, y;
-    u32 org = reg(b + 0x90)->v, en = reg(b)->v >> 24 | (reg(b + 4)->v & 1) << 8; memset(out, 0, 4 * W * H);
+    u32 org = reg(b + 0x90)->v, en = reg(b)->v >> 24 | (reg(b + 4)->v & 1) << 8; for (x = 0; x < W * H; x++) out[x] = 0xff000000;
     for (l = 0; l < 5; l++) { if (!(en >> (2 * l) & 1)) continue;
         u32 pos = reg(b + 0x90 + 8 * l)->v, sz = reg(b + 0xb8 + 8 * l)->v, mw = reg(b + 0x68 + 8 * l)->v & 0x1fff, pg = 0;
         if (reg(b)->v >> (15) & 1) pg = 0; u32 a = reg(b + st[l] + pg)->v & 0x1fffffff; int x0 = (int)(pos >> 16) - (int)(org >> 16), y0 = (int)(pos & 0xffff) - (int)(org & 0xffff), w = sz >> 16, h = sz & 0xffff;
         for (y = 0; y < h; y++) for (x = 0; x < w; x++) { int X = x + x0, Y = y + y0; u32 p, q; u8 *s; if (X < 0 || Y < 0 || X >= W || Y >= H || !(s = host(a + 4 * (y * mw + x)))) continue; memcpy(&p, s, 4); p = gdc_px(p);
-            if (!l) { out[Y * W + X] = p | 0xff000000; continue; } u32 al = p >> 24; q = out[Y * W + X]; u32 o = 0xff000000; int i; for (i = 0; i < 24; i += 8) o |= (((p >> i & 255) * al + (q >> i & 255) * (255 - al)) / 255) << i; out[Y * W + X] = o; } }
+            u32 al = p >> 24; if (!l && al == 255) { out[Y * W + X] = p; continue; }                       /* the lowest layer lies on black, with its own alpha */
+            q = out[Y * W + X]; u32 o = 0xff000000; int i; for (i = 0; i < 24; i += 8) o |= (((p >> i & 255) * al + (q >> i & 255) * (255 - al)) / 255) << i; out[Y * W + X] = o; } }
 }
 static void gdc_ppm(int d, const char *fn) { int W = d ? 480 : 1280, H = d ? 240 : 480, i; u32 *o = malloc(4 * W * H); FILE *f = fopen(fn, "wb"); if (!f) return; gdc_frame(d, o, W, H); fprintf(f, "P6 %d %d 255\n", W, H); for (i = 0; i < W * H; i++) { fputc(o[i] >> 16 & 255, f); fputc(o[i] >> 8 & 255, f); fputc(o[i] & 255, f); } fclose(f); free(o); }
 
