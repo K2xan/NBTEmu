@@ -270,7 +270,8 @@ void *_ZN13DSYSMOSTTypes18DSIReadMessageTypeERK13CHBDSIIStreamRNS_11MessageTypeE
     /* 4 is what mods and the navigation use for most drawing calls.  A picture (82.C05) sent with 4 gets no answer in the
      * car (aacp's measurements), so that one stays lost here too. */
     { uint16_t fkt; memcpy(&fkt, mt + 0x12, 2); if (type == 4 && mt[0x10] == 0x82 && fkt == 0xC05) return x; }
-    if (type - 1 < 4 && (tgt == 0x0100 || tgt == 0x0101)) { memset(mt, 0, 4); if (inj_on()) logmost("packet", s, mt); }
+    if (type - 1 < 4 && (tgt == 0x0100 || tgt == 0x0101)) { memset(mt, 0, 4); mt[8] = type;      /* value of the "variant" the clients leave 0: emu-jacinto needs the channel for its speed */
+        if (inj_on()) logmost("packet", s, mt); }
     return x;
 }
 void _ZN19CDSYSMOSTServerStub25informationProcessMessageERKN13DSYSMOSTTypes11MessageTypeE(void *st, const unsigned char *mt) {

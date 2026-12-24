@@ -14,6 +14,7 @@ mkdir -p "$E/ifs_extra"
 ~/qsys/qgcc -std=gnu99 -O0 -shared -fPIC -DEMU_MSGTRACE_HOOKS -Wl,-z,now -o "$E/ifs_extra/libemu-msgtrace.so" "$E/src/emu-opentrace.c"
 ~/qsys/qgcc -std=gnu99 -O0 -o "$E/emu-jacinto" "$E/src/emu-jacinto.c" -lsocket
 ~/qsys/qgcc -std=gnu99 -O0 -o "$E/ifs_extra/emu-live" "$E/src/emu-live.c"
+~/qsys/qgcc -std=gnu99 -O1 -o "$E/ifs_extra/emu-clock" "$E/src/emu-clock.c"
 ~/qsys/qgcc -std=gnu99 -O0 -o "$E/ifs_extra/emu-dsi" "$E/src/emu-dsi.c"
 ~/qsys/qgcc -std=gnu99 -O1 -o "$E/ifs_extra/emu-ioamp" "$E/src/emu-ioamp.c"
 ~/qsys/qgcc -std=gnu99 -O1 -o "$E/ifs_extra/emu-sbtest" "$E/src/emu-sbtest.c"

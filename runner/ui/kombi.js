@@ -2,7 +2,7 @@
  * The pictures are drawn by the firmware itself; nothing is drawn here.  Signals: names of the firmware's PDURouter_write_* functions. */
 'use strict';
 const KOMBI = (() => {
-  let base = 'http://127.0.0.1:5570', on = false, extra = {}, mode = null, modeT = 0, ignS = '', hudOn = null, hudT = 0, ignT = 0, accD = 0, accT = 0; const MODE_LIST = 400, DIST_VIEW = 3000, sent = {}, s0 = CAR.s, stat = { fps: 0, state: null };
+  let base = 'http://127.0.0.1:5570', on = false, extra = {}, mode = null, modeT = 0, ignS = '', hudOn = null, hudT = 0, ignT = 0, accD = 0, accT = 0, hudN = null, hudNT = 0; const MODE_LIST = 400, DIST_VIEW = 3000, sent = {}, s0 = CAR.s, stat = { fps: 0, state: null };
   const hx = (v, n) => (Math.max(0, Math.round(v)) >>> 0).toString(16).padStart(2 * n, '0').slice(-2 * n);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -32,7 +32,7 @@ const KOMBI = (() => {
   function coding(o) {
     const e = EQUIP.e, b = v => v ? 1 : 0, h = a => a.map(v => v.toString(16).padStart(2, '0')).join('');
     const a = new Array(25).fill(0), k = new Array(32).fill(0), p = new Array(42).fill(0);
-    a[0] = 0xff; a[1] = b(e.power) * 4; a[2] = parseInt(e.body, 16) << 4 | 0xd; a[3] = b(e.msa);
+    a[0] = 0xff; a[1] = b(e.power) * 4 | b(e.hudNight); a[2] = parseInt(e.body, 16) << 4 | 0xd; a[3] = b(e.msa);
     a[4] = (e.acc ? 2 : b(e.cruise || e.sld)) | b(e.hdc) << 2 | b(e.lane) << 3 | b(e.nivi) << 4 | 0x60;
     a[5] = b(e.hud) << 1; a[6] = b(e.sld) | b(e.ibrake) << 4; a[7] = b(e.eco); a[8] = a[13] = b(e.ibrake); a[9] = a[10] = 1; a[11] = e.sign ? 3 : 0; a[15] = b(e.shift); a[16] = a[17] = b(e.lane); a[18] = a[19] = 1;
     k[0] = 0x30; k[1] = 0x86; k[2] = 7; k[3] = 1; k[7] = 0x15 + b(e.rear3) * 0x10; k[14] = k[15] = b(e.nivi); k[16] = 1; k[17] = k[18] = b(e.zoom); k[19] = k[20] = k[21] = 1; k[23] = b(e.digi); k[25] = +(e.badge || EQUIP.car().logo); k[28] = b(e.hud); k[31] = 1;
@@ -64,6 +64,8 @@ const KOMBI = (() => {
     // road signs: overtaking (1 not allowed, 2 allowed again) and 2 = American signs; 1 = km/h, 5 = mph (written on American signs); the limit in steps of 5
     o.CC_KAFAS_RCOG_TRSG = s.limit > 0 || s.pass ? s.pass + (us ? '20005' : '00001') + '00' + hx(s.limit * mph / 5, 1) : '0000000000';
     assist(o, s, mph, us); coding(o);
+    // the cluster looks at the coding for the HUD at night only when day changes to night: show it one short day after a change
+    if (hudN !== EQUIP.e.hudNight) { hudN = EQUIP.e.hudNight; hudNT = performance.now(); } if (performance.now() - hudNT < 400) o.pStNightMode_StNightMode = '00';
     const km = CAR.range(); o.pBcRange_BcRangeHMI = hx(km, 2);
     return Object.assign(o, extra);
   }
@@ -110,7 +112,7 @@ const KOMBI = (() => {
   }
   async function watch() {
     for (;; await sleep(1000)) {
-      try { stat.state = await (await fetch(base + '/state')).json(); unit(stat.state.adjust); hudSync(stat.state.hud); if (stat.state.run && stat.state.t > 0.4 && !on) { for (const k in sent) delete sent[k]; on = true; } } catch { stat.state = null; on = false; }
+      try { stat.state = await (await fetch(base + '/state')).json(); unit(stat.state.adjust); hudSync(stat.state.hud); if (stat.state.run && stat.state.t > 0.4 && !on) { for (const k in sent) delete sent[k]; hudN = null; on = true; } } catch { stat.state = null; on = false; }
       stat.fps = frames; frames = 0; if (api.onstate) api.onstate(stat);
     }
   }

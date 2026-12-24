@@ -388,6 +388,7 @@ public class NbtHost : Form {
         using (var rs = rq.GetResponse()) using (var r = new StreamReader(rs.GetResponseStream(), Ascii)) return r.ReadToEnd();
     }
     void KombiPost(string body) { if (!kombiUp || body.Length == 0) return; try { KombiHttp(KombiUrl, body, 2000); } catch (Exception) { } }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int, int> kombiAddr = new System.Collections.Concurrent.ConcurrentDictionary<int, int>();   // client, FBlock, instance -> the address it used for the cluster (0100 or 0101): the answers come from there
     static void Hex(StringBuilder s, byte[] b, int from) { for (int i = from; i < b.Length; i++) s.Append(b[i].ToString("x2")); }
     /* one telegram of the head unit -> a line for the cluster ("" = not for it) */
     string KombiLine(byte[] tel) {
@@ -403,6 +404,7 @@ public class NbtHost : Form {
         }
         if (dl > 0xffff || tel[0x10] == 0x15) return "";      // 15 = steering wheel, only for the log
         if (tel[0x10] == 0xCA) listAsked = 0;
+        kombiAddr[src << 16 | tel[0x10] << 8 | tel[0x11]] = BitConverter.ToUInt16(tel, 0xc);
         if (fkt == 1 && (tel[0x14] & 15) == 0 && dl >= 3 && tel[0x1d] == 0xff && tel[0x1e] == 0xff) { tel = (byte[])tel.Clone(); tel[0x1d] = (byte)(src >> 8); tel[0x1e] = (byte)src; }   // Notification.Set: ffff = "me", filled in by the network chip in the car
         var s = new StringBuilder(24 + 2 * dl); s.Append(dl > 12 ? "ff10" : "ff00").Append(src.ToString("x4")).Append(tel[0x10].ToString("x2")).Append(tel[0x11].ToString("x2"))
             .Append(fkt.ToString("x3")).Append((tel[0x14] & 15).ToString("x")).Append(dl.ToString("x4")); Hex(s, tel, 0x1c); kombiIn++; return s.Append('\n').ToString();
@@ -423,7 +425,8 @@ public class NbtHost : Form {
                 string h = l.Substring(g + 1).Trim(); if (h.Length < 20) continue;
                 // raw line of emu-jacinto: target source FBlock inst fkt op data
                 if (h.Substring(8, 2) == "ca" && h.Substring(12, 4) == "0010") listAsked = Environment.TickCount | 1;
-                Send(h.Substring(4, 4) + " 0100 " + h.Substring(8, 2) + " " + h.Substring(10, 2) + " " + h.Substring(12, 3) + " " + h.Substring(15, 1) + " " + h.Substring(20)); kombiOut++;
+                int ad; if (!kombiAddr.TryGetValue(Convert.ToInt32(h.Substring(4, 4), 16) << 16 | Convert.ToInt32(h.Substring(8, 4), 16), out ad)) ad = 0x0100;
+                Send(h.Substring(4, 4) + " " + ad.ToString("X4") + " " + h.Substring(8, 2) + " " + h.Substring(10, 2) + " " + h.Substring(12, 3) + " " + h.Substring(15, 1) + " " + h.Substring(20)); kombiOut++;
                 try { File.AppendAllText(Path.Combine(live, "hud.log"), DateTime.Now.ToString("HH:mm:ss.fff ") + "<= cluster " + h + "\r\n"); } catch { }
             }
         }

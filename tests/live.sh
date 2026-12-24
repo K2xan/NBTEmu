@@ -40,7 +40,8 @@ waitfor /dev/hd1 20
 /boot/bin/emu-live /dev/hd1 /dev/ser9 &
 # MOST setup: register the controller in most-bl, then ignition/power mode 5 (HMI accepts input from then on)
 ( sleep 38; echo "REG 2003:D102,2002:1001,2002:CF01,2002:D126,0131:E501,0100:0300,0100:2000,0100:240B,0100:1502,0100:E000,0100:8200,0100:8202,0100:0660,0100:E100,0100:E101,0100:0500" >> /dev/shmem/emu-most-in
-  sleep 2; echo "POWER 3" >> /dev/shmem/emu-sipc-in ) &
+  sleep 2; echo "POWER 3" >> /dev/shmem/emu-sipc-in
+  sleep 1; emu-clock > /dev/shmem/emu-clock.log 2>&1 ) &    # started: from now on real time (it ran twice as fast, see emu/src/emu-clock.c)
 # the list of the HMI (CA.00 C01 info, C02 content, C03 position) is subscribed by the cluster itself (kombi/, through the window)
 ( waitfor /srv/servicebroker 120; /boot/bin/emu-dsi ) &
 # serial ports: once the starter has started emu-serpl011, say hello on ser3/ser4 (Serial tab of the window)

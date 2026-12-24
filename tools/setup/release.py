@@ -14,7 +14,7 @@ graphics/sgl/*.c graphics/sgl/*.h graphics/sgl/*.py graphics/sgl/*.sh graphics/s
 NOT = {'graphics/sgl/sgl_shaders.c', 'runner/ui/hudtest.html'}
 # text files of the boot image that are ours (in the repo) and our compiled programs (only in the ready-to-use folder)
 TEXT = 'emu-mmlauncher.sh emu-net.sh emu-ram3.sh emu-nme-wrap emu-serpl011 emu-umass-delay emu-sshd_config emu-most-props.txt emu-most-sources.txt'.split()
-BINS = 'emu-b64 emu-count emu-dsi emu-ioamp emu-ioapic emu-jacinto emu-live emu-pack emu-stubdev emu-usbnet emu-libscreen.so.1 libemu-opentrace.so libemu-msgtrace.so libnvblt.so libnvgpu.so libnvrmsys.so libnvsys.so'.split()
+BINS = 'emu-b64 emu-clock emu-count emu-dsi emu-ioamp emu-ioapic emu-jacinto emu-live emu-pack emu-stubdev emu-usbnet emu-libscreen.so.1 libemu-opentrace.so libemu-msgtrace.so libnvblt.so libnvgpu.so libnvrmsys.so libnvsys.so'.split()
 GFX = 'libEGL.so libGLESv2_CM.so libKD.so libwal_nvidia.so'.split()
 
 def put(src, dst): os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copyfile(src, dst)

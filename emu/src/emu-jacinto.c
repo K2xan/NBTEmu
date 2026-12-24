@@ -295,13 +295,46 @@ static unsigned char hud_vis[1024];
  * (82 HUD_Terminal, E0 KombiInterface, 06) are answered by the cluster itself, and the status messages the head unit sends
  * to the cluster's subscriptions (CA list, 52 navigation, CD) go to it.  EMU_KOMBI=1 or the command "KOMBI 0|1". */
 static int kombi_on = -1;
+/* Speed of the MOST bus for the drawings (HUD_Terminal 82), as measured in a car (aacp docs/CLUSTER-HUDTERMINAL.md, its nbt_cluster
+ * --bench): control channel (transmission type 0, 4) MOST_US microseconds a byte, and a message above about 6 KB comes back as
+ * ErrorAck 0C 01 (segmentation error); asynchronous channel (type 1..3) faster and without that limit.  The shim in most-bl
+ * puts the type into p[8].  Each channel keeps its order.  Everything else goes at once. */
+#define MOST_MAX 6144
+static const double MOST_US[2] = { 115, 37 };
+#define MOST_PIC 0.06         /* and this long (seconds) once for each picture (C05), so that the whole time fits the car's */
+struct pmsg { struct pmsg *next; double at; uint32_t len; unsigned char d[]; };
+static struct pch { pthread_mutex_t m; pthread_cond_t c; struct pmsg *first, *last; int on; double free; } pch[2] = { { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER }, { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER } };
+static int hud_send(int fd, uint16_t tgt, uint16_t src, uint8_t fb, uint8_t inst, uint16_t fkt, uint8_t op, const unsigned char *r, int n);
+static void *most_channel(void *arg) {
+    int k = (int)(intptr_t)arg; struct pch *q = &pch[k];
+    for (;;) {
+        struct pmsg *e; double w; int bad;
+        pthread_mutex_lock(&q->m); while (!q->first) pthread_cond_wait(&q->c, &q->m); e = q->first; if (!(q->first = e->next)) q->last = NULL; pthread_mutex_unlock(&q->m);
+        bad = k == 0 && e->len - 0x1c > MOST_MAX;
+        if (q->free < e->at) q->free = e->at;
+        q->free += (bad ? MOST_MAX : e->len - 0x1c) * MOST_US[k] / 1e6 + (!bad && e->d[0x12] == 0x05 && e->d[0x13] == 0x0c ? MOST_PIC : 0); w = q->free - now(); if (w > 0.0005) usleep((useconds_t)(w * 1e6));
+        if (bad) { unsigned char r[4] = { e->d[0x1c], e->d[0x1d], 0x0c, 0x01 }; uint16_t tgt, src, fkt; memcpy(&tgt, e->d + 0xc, 2); memcpy(&src, e->d + 0xe, 2); memcpy(&fkt, e->d + 0x12, 2);
+            hud_send(client_fd, src, tgt, 0x82, e->d[0x11], fkt, 9, r, 4); }
+        else hud_ring_put(e->d, e->len, 0);
+        free(e);
+    }
+    return NULL;
+}
+static void most_pace(const unsigned char *p, uint32_t len) {
+    int k = p[8] >= 1 && p[8] <= 3; struct pch *q = &pch[k]; struct pmsg *e = malloc(sizeof *e + len);
+    if (!e) return;
+    e->next = NULL; e->at = now(); e->len = len; memcpy(e->d, p, len);
+    pthread_mutex_lock(&q->m); if (!q->on) { pthread_t t; q->on = 1; pthread_create(&t, NULL, most_channel, (void *)(intptr_t)k); }
+    if (q->last) q->last->next = e; else q->first = e; q->last = e; pthread_cond_signal(&q->c); pthread_mutex_unlock(&q->m);
+}
 static int kombi_forward(const unsigned char *p, uint32_t len) {
     uint16_t tgt, fkt; unsigned fb = p[0x10], op = p[0x14]; memcpy(&tgt, p + 0xc, 2); memcpy(&fkt, p + 0x12, 2);
     if (kombi_on < 0) kombi_on = getenv("EMU_KOMBI") ? atoi(getenv("EMU_KOMBI")) : 0;
     if (!kombi_on) return 0;
     if (tgt != 0x0100 && tgt != 0x0101) return 0;
     if (fb == 0x15) hud_ring_put(p, len, 0);
-    if (fb == 0x82 || fb == 0xE0 || fb == 0x06) { hud_ring_put(p, len, 0); return 1; }
+    if (fb == 0x82) { most_pace(p, len); return 1; }
+    if (fb == 0xE0 || fb == 0x06) { hud_ring_put(p, len, 0); return 1; }
     if (op >= 0x09 && (fb == 0x52 || fb == 0xCA || fb == 0xCD)) { hud_ring_put(p, len, 0); return 1; }
     return 0;
 }
@@ -511,7 +544,7 @@ static unsigned hx(const char *s) { return (unsigned)strtoul(s, NULL, 16); }
 static void *injector(void *arg) {
     (void)arg;
     for (;;) {
-        usleep(10000);
+        usleep(5000);
         /* the command file is only ever appended to (by scripts, emu-live): read complete lines from where we
          * stopped last time; never truncate or rename it (/dev/shmem has no rename, truncating loses appends) */
         static long consumed = 0;

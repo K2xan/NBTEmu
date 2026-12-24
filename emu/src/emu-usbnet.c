@@ -10,7 +10,11 @@
  * QEMU usb-net CDC mode (hw/usb/dev-network.c): configuration 1, data interface 1 alternate 1 = bulk IN + bulk OUT.
  * OUT: QEMU sends the frame once a packet shorter than 64 bytes arrives -> a frame whose length is a multiple of 64
  * is followed by a zero-length transfer.  IN: one frame per transfer (a frame whose length is a multiple of 64 is followed by
- * an empty transfer, which is skipped). */
+ * an empty transfer, which is skipped).
+ *
+ * Two processes: the parent keeps the tap interface (address, routes and firewall rules hang on it), the child does the USB side.
+ * When the child ends, fails for a second (usbd_io "No such file or directory": the device was enumerated again) or does not get
+ * ready, the parent starts a new one. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +22,8 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <pthread.h>
+#include <signal.h>
+#include <sys/wait.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <net/if.h>
@@ -28,6 +34,7 @@
 #define VID 0x0525
 #define DID 0xa4a2
 #define FRAME_MAX 2048
+#define UP "/dev/shmem/emu-usbnet.up"      /* made by the child when its USB side works */
 
 static struct usbd_device *dev;
 static struct usbd_pipe *pin, *pout;
@@ -109,9 +116,11 @@ static void *rx_thread(void *a)
 {
     struct xfer *x = xfer_new();
     unsigned n;
+    int bad = 0;
     (void)a;
     for (;;) {
-        if (bulk(pin, &x, FRAME_MAX, URB_DIR_IN, &n)) { usleep(10000); continue; }
+        if (bulk(pin, &x, FRAME_MAX, URB_DIR_IN, &n)) { if (++bad >= 100) { printf("emu-usbnet: receiving fails\n"); _exit(3); } usleep(10000); continue; }
+        bad = 0;
         if (n == 0) continue;
         if (write(tapfd, x->buf, n) < 0 && verbose) printf("emu-usbnet: tap write: %s\n", strerror(errno));
         if (verbose && nrx < 5) printf("emu-usbnet: rx frame %u bytes\n", n);
@@ -169,6 +178,25 @@ static struct usbd_desc_node *find_iface(int cfgval, int ifno, int alt, usbd_des
     return NULL;
 }
 
+/* the parent: returns in each new child */
+static void keep_running(void)
+{
+    int n, t, st;
+    for (n = 0; ; n++) {
+        pid_t c;
+        unlink(UP);
+        if ((c = fork()) == 0) return;
+        if (c == -1) { printf("emu-usbnet: fork: %s\n", strerror(errno)); sleep(1); continue; }
+        for (t = 0; waitpid(c, &st, WNOHANG) != c; t++) {
+            sleep(1);
+            if (t == 15 && access(UP, F_OK)) kill(c, SIGKILL);
+        }
+        FILE *f = fopen("/dev/ser1", "w");
+        if (f) { fprintf(f, "emu-usbnet: usb-net lost (status %x), connecting again (%d)\n", st, n + 1); fclose(f); }
+        sleep(1);
+    }
+}
+
 static void on_insert(struct usbd_connection *c, usbd_device_instance_t *i) { (void)c; (void)i; }
 static void on_remove(struct usbd_connection *c, usbd_device_instance_t *i)
 {
@@ -185,6 +213,11 @@ int main(int argc, char **argv)
         if (c == 'p') path = optarg; else if (c == 't') tap = optarg; else if (c == 'v') verbose = 1;
     }
     setvbuf(stdout, NULL, _IONBF, 0);
+
+    /* /dev/tap is the cloning device: each open creates a tapN interface (ifconfig tap0 create does not work here) */
+    tapfd = open(tap, O_RDWR);
+    if (tapfd < 0) { printf("emu-usbnet: open %s: %s\n", tap, strerror(errno)); return 1; }
+    keep_running();
 
     usbd_connect_parm_t cp;
     struct usbd_connection *conn;
@@ -248,9 +281,6 @@ int main(int argc, char **argv)
         if ((r = usbd_open_pipe(dev, ed, pp))) { printf("emu-usbnet: open pipe %02x: %s\n", ed->endpoint.bEndpointAddress, strerror(r)); return 1; }
     }
     if (!pin || !pout) { printf("emu-usbnet: bulk endpoints missing\n"); return 1; }
-    /* /dev/tap is the cloning device: each open creates a tapN interface (ifconfig tap0 create does not work here) */
-    tapfd = open(tap, O_RDWR);
-    if (tapfd < 0) { printf("emu-usbnet: open %s: %s\n", tap, strerror(errno)); return 1; }
     struct ifreq ifr;
     memset(&ifr, 0, sizeof ifr);
     if (ioctl(tapfd, TAPGIFNAME, &ifr) == 0) {
@@ -258,6 +288,7 @@ int main(int argc, char **argv)
         if (f) { fprintf(f, "%s\n", ifr.ifr_name); fclose(f); }
     } else strcpy(ifr.ifr_name, "?");
 
+    close(open(UP, O_WRONLY | O_CREAT, 0644));
     printf("emu-usbnet: usb-net bus %d dev %d <-> %s\n", bus - 1, devno - 1, ifr.ifr_name);
 
     pthread_t t;

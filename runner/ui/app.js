@@ -302,7 +302,8 @@ $('hudDemo').addEventListener('click', () => {
 KOMBI.attach($('icView'), $('hudView'));
 KOMBI.onstate = s => { $('icState').textContent = s.state ? `BMW 6WB software running · ${s.fps} fps` : 'cluster software not running'; };
 seg('icSeg', v => { $('icCard').dataset.show = v; });
-seg('simSel', v => { CAR.s.sel = v; }); seg('simAssist', v => { CAR.s.assist = v; }); seg('simLane', v => { CAR.s.lane = +v; }); seg('simAhead', v => { CAR.s.ahead = +v; });
+seg('simSel', v => { CAR.s.sel = v; }); seg('simAssist', v => { CAR.s.assist = v; }); seg('simLane', v => { CAR.s.lane = +v; }); seg('simAhead', v => { CAR.s.ahead = +v;      // only ACC shows the car ahead: switch it on, if this car has it
+  if (+v && EQUIP.e.acc) { if (CAR.s.assist !== 'acc') document.querySelector('#simAssist [data-v="acc"]').click(); if (CAR.s.standby) document.querySelector('[data-sim="standby"]').click(); } });
 const selShow = () => document.querySelectorAll('#simSel button').forEach(b => b.classList.toggle('on', b.dataset.v === CAR.s.sel));
 $('simUp').addEventListener('click', () => { CAR.shift(1); selShow(); }); $('simDown').addEventListener('click', () => { CAR.shift(-1); selShow(); });
 $('simRear').addEventListener('change', e => { CAR.s.rear = e.target.value; }); $('simPass').addEventListener('change', e => { CAR.s.pass = +e.target.value; });

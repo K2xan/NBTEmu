@@ -9,7 +9,7 @@
 const NAV = (() => {
   const ROUTE = [
     { type: 7, road: 'Station Road', m: 350, lanes: '4h,1o', v: 50, turn: 25 },
-    { type: 34, road: 'Ring Road', m: 500, angle: 90, v: 70, turn: 30 },
+    { type: 34, road: 'Ring Road', m: 500, angle: 90, exitno: 1, exits: '180,270', v: 70, turn: 30 },
     { type: 4, road: 'North Road', m: 900, lanes: '1o,1h', v: 100, turn: 95 },
     { type: 8, road: 'Church Street', m: 2000, lanes: '1o,5h', v: 130, turn: 40 },
     { type: 39, road: 'Market Square', m: 600, v: 50, turn: 0 }];
@@ -23,14 +23,20 @@ const NAV = (() => {
     if (i + 1 < ROUTE.length) { i++; left += ROUTE[i].m; } else { left = 0; wait = 8; }     // arrived: a pause, then again from the start
   }
   const target = () => wait > 0 ? 0 : Math.min(step().v, Math.sqrt(step().turn ** 2 + 2 * 1.4 * Math.max(0, left - 2) * 12.96));   // demo drive: brake in time for the turn
-  function dist() {                                         // the way Google Maps rounds it; unit 1 = m, 2 = km
-    if (left >= 1000) return [(left / 1000).toFixed(1), 2];
-    const r = left >= 300 ? 50 : 10; return [String(Math.floor(left / r) * r), 1];
+  function dist(m = left) {                                 // the way Google Maps rounds it; unit 1 = m, 2 = km
+    if (m >= 1000) return [(m / 1000).toFixed(1), 2];
+    const r = m >= 300 ? 50 : 10; return [String(Math.floor(m / r) * r), 1];
   }
-  function state() {                                        // aacp's nav.state file
-    const s = step(), n = ROUTE[i + 1], [txt, unit] = dist();
+  function rest() {                                         // to the destination: metres, seconds
+    let m = left, t = left / step().v; for (const s of ROUTE.slice(i + 1)) { m += s.m; t += s.m / s.v; } return [m, Math.round(t * 3.6)];
+  }
+  /* aacp's nav.state file. A roundabout has the number of the exit and the angles of its other roads (90 = right, 180 = straight on, 270 = left; a phone sends them over
+     CarPlay only). The arrival is what a phone sends over Android Auto; the cluster program of aacp 2026.12.24.150 does not read it */
+  function state() {
+    const s = step(), n = ROUTE[i + 1], [txt, unit] = dist(), [m, sec] = rest(), [dt, du] = dist(m), eta = new Date(Date.now() + sec * 1000), p2 = v => String(v).padStart(2, '0');
     return [`seq=${++seq}`, 'status=1', `type=${s.type}`, `angle=${s.angle || 0}`, `has_angle=${s.angle === undefined ? 0 : 1}`, `dist_m=${Math.floor(left)}`,
-      `dist_text=${txt}`, `unit=${unit}`, `road=${s.road}`, `type2=${n ? n.type : -1}`, `road2=${n ? n.road : ''}`, `lanes=${s.lanes || ''}`].join('\n');
+      `dist_text=${txt}`, `unit=${unit}`, `road=${s.road}`, `type2=${n ? n.type : -1}`, `road2=${n ? n.road : ''}`, `lanes=${s.lanes || ''}`,
+      `exits=${s.exits || ''}`, `exitno=${s.exitno || 0}`, `eta_text=${p2(eta.getHours())}:${p2(eta.getMinutes())}`, `eta_sec=${sec}`, `dest_dist=${dt}`, `dest_unit=${du}`].join('\n');
   }
   return { step, reset, move, target, state, dist, get left() { return left; } };
 })();
@@ -86,7 +92,7 @@ const EQUIP = (() => {
   const LIST = [                                            // key, name, fitted at first, group
     ['cruise', 'Cruise control', 1, 'Driver assistance'], ['acc', 'Active cruise control (distance bars)', 1, 'Driver assistance'], ['sld', 'Speed limiter', 1, 'Driver assistance'], ['hdc', 'Hill descent control', 1, 'Driver assistance'], ['lane', 'Lane and traffic assist', 1, 'Driver assistance'],
     ['ibrake', 'Collision warning', 1, 'Driver assistance'], ['nivi', 'Night vision', 1, 'Driver assistance'], ['sign', 'Road signs (speed limit, no overtaking)', 1, 'Driver assistance'], ['msa', 'Start/stop', 1, 'Engine and driving modes'], ['eco', 'Eco Pro foresight and gained range', 1, 'Engine and driving modes'],
-    ['shift', 'Shift lights (Sport)', 1, 'Engine and driving modes'], ['power', 'Power gauge (Sport)', 1, 'Engine and driving modes'], ['zoom', 'Number zoom', 1, 'Displays and seats'], ['rear3', 'Third rear seat', 1, 'Displays and seats'], ['digi', 'Digital speed', 1, 'Displays and seats'], ['hud', 'Head-up display', 1, 'Displays and seats']];
+    ['shift', 'Shift lights (Sport)', 1, 'Engine and driving modes'], ['power', 'Power gauge (Sport)', 1, 'Engine and driving modes'], ['zoom', 'Number zoom', 1, 'Displays and seats'], ['rear3', 'Third rear seat', 1, 'Displays and seats'], ['digi', 'Digital speed', 1, 'Displays and seats'], ['hud', 'Head-up display', 1, 'Displays and seats'], ['hudNight', 'Head-up display: orange at night', 1, 'Displays and seats']];
   /* the cars that came with a 6WB and their engines (kW).  Code of the car picture in the cluster, name, weight in t, diesels, petrols.  Weight, final
    * drive and wheels are rounded and only for the feel of driving; what the cluster shows (dial, red, badge) is BMW's own */
   const BODY = [

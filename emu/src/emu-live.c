@@ -47,7 +47,7 @@ static void *audio(void *arg) {
     static int16_t blk[2 * 48000];
     (void)arg;
     for (;;) {
-        usleep(20000);
+        usleep(10000);
         if (!r) {
             int f = shm_open("/emu-audio", O_RDONLY, 0); struct ring h;
             if (f < 0) continue;
@@ -124,7 +124,7 @@ static void *glfwd(void *arg) {
             if ((int32_t)room < 0) room = 0;
             n = avail < (1u << 20) ? avail : (1u << 20);
             if (n > (room & ~511u)) n = room & ~511u;
-            if (!n) { usleep(avail ? 1000 : 2000); continue; }
+            if (!n) { usleep(1000); continue; }
             {   uint32_t ro = r->rpos % r->size, first = r->size - ro < n ? r->size - ro : n;
                 memcpy(tmp, r->data + ro, first); if (first < n) memcpy(tmp + first, r->data, n - first); }
             {   uint32_t o = out % GL_RING, first = GL_RING - o < n ? GL_RING - o : n;
@@ -149,7 +149,7 @@ static void *hudfwd(void *arg) {
     struct hring *r = NULL; uint32_t done = 0, session = 0; static unsigned char hdr[512];
     (void)arg;
     for (;;) {
-        usleep(20000);
+        usleep(10000);
         if (!r) {
             int f = shm_open("/emu-hud", O_RDONLY, 0); struct hring h;
             if (f < 0) continue;
@@ -230,7 +230,7 @@ int main(int argc, char **argv) {
     { pthread_t tg; pthread_create(&tg, NULL, glfwd, NULL); }
     { pthread_t th2; pthread_create(&th2, NULL, hudfwd, NULL); }
     for (;;) {
-        usleep(8000);
+        usleep(4000);
         if (!fb) {
             int f = open("/dev/shmem/emu-live.fb", O_RDONLY);
             if (f < 0) continue;

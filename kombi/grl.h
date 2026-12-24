@@ -3,11 +3,12 @@
  * Coordinates are 1/16 pixel, colours 0xRRGGBBAA. */
 static struct { u32 addr; int w, h, fmt; u32 color; int lw, ps, caps, blend, ready; } vg = { .lw = 16, .ps = 16, .blend = 1 };
 static u64 vg_calls[16];
+/* blending off = the colour and its transparency replace what is there (a transparent colour cuts a hole), only the edge is mixed */
 static void vg_put(int x, int y, int cov) {                                                        /* cov 0..256 */
     u8 *p = host((vg.addr & 0x1fffffff) + (u32)(y * vg.w + x) * (vg.fmt & 1 ? 4 : 2)); if (!p) return;
-    int a = (int)(vg.color & 255) * cov >> 8, s[3] = { vg.color >> 24, vg.color >> 16 & 255, vg.color >> 8 & 255 }, i; if (!a && vg.blend) return;
+    int a = (int)(vg.color & 255) * cov >> 8, s[3] = { vg.color >> 24, vg.color >> 16 & 255, vg.color >> 8 & 255 }, i; if (!vg.blend) a = cov * 255 >> 8; if (!a) return;
     if (vg.fmt & 1) { u32 d; memcpy(&d, p, 4); int k[4] = { d >> 8 & 255, d >> 16 & 255, d >> 24, d & 255 }, o[3] = { s[2], s[1], s[0] };
-        for (i = 0; i < 3; i++) k[i] = (o[i] * a + k[i] * (255 - a)) / 255; k[3] = a + k[3] * (255 - a) / 255; d = k[3] | k[0] << 8 | k[1] << 16 | (u32)k[2] << 24; memcpy(p, &d, 4);
+        for (i = 0; i < 3; i++) k[i] = (o[i] * a + k[i] * (255 - a)) / 255; k[3] = (vg.blend ? a : (int)(vg.color & 255) * a / 255) + k[3] * (255 - a) / 255; d = k[3] | k[0] << 8 | k[1] << 16 | (u32)k[2] << 24; memcpy(p, &d, 4);
     } else { u16 d; memcpy(&d, p, 2); int r_ = (d >> 11) * 255 / 31, g = (d >> 5 & 63) * 255 / 63, b = (d & 31) * 255 / 31;
         r_ = (s[0] * a + r_ * (255 - a)) / 255; g = (s[1] * a + g * (255 - a)) / 255; b = (s[2] * a + b * (255 - a)) / 255; d = (r_ >> 3) << 11 | (g >> 2) << 5 | b >> 3; memcpy(p, &d, 2); }
 }

@@ -29,6 +29,26 @@ $hdd = if ($Clean -or -not (Test-Path $mods)) { 'file=disk\nbt_sda.qcow2,if=none
        else { 'file=disk\mods.qcow2,if=none,id=d0,format=qcow2' }
 # Two processor cores, unless this PC needed one before (see Wait-Start): delete runner\live\one-core.txt to try two again.
 $OneFile = Join-Path $Live 'one-core.txt'; $Ifs1 = Join-Path $Live 'nbt_live1.ifs'; $One = Test-Path $OneFile
+# The head unit counts its time with the processor's timer: enter this PC's real clocks into the boot image (tools/build/build.py has
+# the place).  The timer gets half its real speed: time runs twice as fast while BMW's software starts with its many fixed waiting
+# times, then tests/live.sh sets it right (emu-clock).
+function Set-Clocks {
+  try {
+    $w = Add-Type -PassThru -Name Whp -Namespace Nbt -MemberDefinition '[DllImport("WinHvPlatform.dll")] public static extern int WHvGetCapability(uint code, out ulong v, uint size, out uint written);'
+    $timer = [uint64]0; $cpu = [uint64]0; $n = [uint32]0
+    if ($w::WHvGetCapability(0x1005, [ref]$timer, 8, [ref]$n) -ne 0 -or $timer -lt 1000000 -or $timer -gt 4294967295) { $timer = [uint64]200000000 }
+    if ($w::WHvGetCapability(0x1004, [ref]$cpu, 8, [ref]$n) -ne 0 -or $cpu -lt 100000000 -or $cpu -gt 4294967295) { $cpu = [uint64]0 }
+    $b = [IO.File]::ReadAllBytes($Ifs); $ss = [BitConverter]::ToInt32($b, 0x20); $t = [Text.Encoding]::GetEncoding(28591).GetString($b, 0, $ss)
+    $i = $t.IndexOf([string]::Join('', [char[]](0xc7, 0x05, 0x70, 0x9b, 0x21, 0x00)), [StringComparison]::Ordinal); if ($i -lt 0 -or $i % 4) { return }
+    $sum = [long][BitConverter]::ToUInt32($b, $ss - 4); $new = $false
+    foreach ($p in @(($i + 6), [uint64][Math]::Floor($timer / 2)), @(($i + 16), $cpu)) {
+      $o = $p[0]; if (-not $p[1] -or [BitConverter]::ToUInt32($b, $o) -eq $p[1]) { continue }
+      $v = [BitConverter]::GetBytes([uint32]$p[1]); $new = $true
+      for ($k = 0; $k -lt 4; $k++) { $sum += ([long]$b[$o + $k] - $v[$k]) * ([long]1 -shl (8 * (($o + $k) % 4))); $b[$o + $k] = $v[$k] }     # the sum over the start-up program stays 0
+    }
+    if ($new) { [BitConverter]::GetBytes([uint32]($sum -band 0xffffffffL)).CopyTo($b, $ss - 4); [IO.File]::WriteAllBytes($Ifs, $b) }
+  } catch { Write-Host "clocks not set: $_" }
+}
 # the same boot image for one core: BMW's start-up program gets -P1 instead of -P2 (and its checksum stays right)
 function New-OneCoreImage {
   $b = [IO.File]::ReadAllBytes($Ifs); $ss = [BitConverter]::ToInt32($b, 0x20); $t = [Text.Encoding]::GetEncoding(28591).GetString($b, 0, $ss); $i = $t.IndexOf("-P2`0")
@@ -96,6 +116,7 @@ function Wait-Start {
 Remove-Item (Join-Path $Live 'console.log') -ErrorAction SilentlyContinue      # the old one says nothing about this start
 # if anything below fails: stop what was started, or NBTemu.exe waits for it and never shows the error
 trap { foreach ($x in $kombi, $qemu) { if ($x -and -not $x.HasExited) { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } }; break }
+Set-Clocks
 $T0 = Get-Date; $qemu = Start-HeadUnit
 
 # Windows' ssh.exe refuses the login key when other users of this PC may read it, as in a folder like C:\NBTemu: only this user, SYSTEM and Administrators

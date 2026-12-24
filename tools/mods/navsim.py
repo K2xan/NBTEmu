@@ -13,13 +13,17 @@ aacp's decoding of the phone's messages are not part of it.
 
 type = Android's Maneuver TYPE_* number (7 left, 8 right, 5/6 slight, 3/4 keep, 32/34 roundabout, 39 destination ...)
 lanes = shape + h (take) or o (other), left to right; shape 1 straight, 4 left, 5 right, 2/3 slight
+roundabout: angle = the way out (90 right, 180 straight on, 270 left), exitno = its number, exits = angles of the other
+  roads ("180,270"; a phone sends them over CarPlay only)
+The time and distance to the destination are in the file as well (a phone sends them over Android Auto only); the
+cluster program of aacp 2026.12.24.150 does not read them.
 """
 import argparse, json, os, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SAMPLE = [
     {"type": 7, "road": "Station Road", "m": 350, "lanes": "4h,1o"},
-    {"type": 34, "road": "Ring Road", "m": 420, "angle": 90},
+    {"type": 34, "road": "Ring Road", "m": 420, "angle": 90, "exitno": 1, "exits": "180,270"},
     {"type": 8, "road": "Church Street", "m": 300, "lanes": "1o,5h"},
     {"type": 39, "road": "Market Square", "m": 250},
 ]
@@ -35,13 +39,19 @@ def shown(m):
     return str(int(m // step * step)), 1
 
 
-def state(seq, step, nxt, m):
+def state(seq, step, nxt, m, rest, kmh):
+    """rest = metres to the destination"""
     txt, unit = shown(m)
+    dest, dest_unit = shown(rest)
+    sec = int(rest / max(kmh, 1) * 3.6)
     return "\n".join([
         "seq=%d" % seq, "status=1", "type=%d" % step["type"], "angle=%d" % step.get("angle", 0),
         "has_angle=%d" % ("angle" in step), "dist_m=%d" % m, "dist_text=" + txt, "unit=%d" % unit,
         "road=" + step["road"], "type2=%d" % (nxt["type"] if nxt else -1),
-        "road2=" + (nxt["road"] if nxt else ""), "lanes=" + step.get("lanes", "")])
+        "road2=" + (nxt["road"] if nxt else ""), "lanes=" + step.get("lanes", ""),
+        "exits=" + step.get("exits", ""), "exitno=%d" % step.get("exitno", 0),
+        "eta_text=" + time.strftime("%H:%M", time.localtime(time.time() + sec)), "eta_sec=%d" % sec,
+        "dest_dist=" + dest, "dest_unit=%d" % dest_unit])
 
 
 def main():
@@ -66,7 +76,7 @@ def main():
             while m >= 0 and left > 0:
                 seq += 1
                 if p:
-                    p.stdin.write((state(seq, s, nxt, m) + "\n.\n").encode("utf-8")); p.stdin.flush()
+                    p.stdin.write((state(seq, s, nxt, m, m + sum(x["m"] for x in route[i + 1:]), o.kmh) + "\n.\n").encode("utf-8")); p.stdin.flush()
                     if p.poll() is not None:
                         sys.exit("the head unit closed the connection")
                 txt, unit = shown(m)
