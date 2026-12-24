@@ -36,31 +36,33 @@ const NAV = (() => {
 })();
 
 const CAR = (() => {
-  const RATIO = [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], FINAL = 2.81, CIRC = 2.05, IDLE = 720;
+  const RATIO = [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], IDLE = 720;          // 8-speed automatic; the rest comes from the chosen car (EQUIP.car)
   const s = { on: true, speed: 0, rpm: IDLE, gear: 1, sel: 'D', throttle: 0, brake: 0, cruise: 0, auto: false, fuel: 0.62, oil: 60, odo: 123456, trip: 0,
               avg: 6.4, avgv: 48, limit: 0, mode: 'comfort', left: false, right: false, high: false, outside: 8, hudOn: true, t: 0, power: 0,
               stop: false, gain: 0, assist: 'off', dist: 3, ahead: 0, standby: false, lane: 0, brakeWarn: 0, nivi: '', niviPos: 2, niviNow: false, warn: '', belt: false, rear: '', pass: 0,
               door: 0, night: false, units: '', lang: '', bc: false };     // power: -1 full braking .. 1 full throttle
   let shiftT = 0, stand = 0;
-  const limit = () => EQUIP.e.diesel ? 5400 : 7000, fwd = () => s.sel === 'D' || s.sel === 'S' || s.sel === 'M';
+  const car = () => EQUIP.car(), limit = () => car().red, fwd = () => s.sel === 'D' || s.sel === 'S' || s.sel === 'M';
   function shift(d) { if (!fwd()) return; s.sel = 'M'; const g = s.gear + d; if (g >= 1 && g <= 8 && rpmAt(s.speed, g) < limit()) { s.gear = g; shiftT = 0.45; } }
-  const rpmAt = (v, g) => v / 3.6 / CIRC * 60 * RATIO[g - 1] * FINAL;
+  const rpmAt = (v, g) => v / 3.6 / car().circ * 60 * RATIO[g - 1] * car().final;
+  const drag = v => 0.12 + 0.00022 * v * v, pull = v => Math.min(6.5, 0.85 * car().kw / car().mass / Math.max(6, v));       // m/s2, v in m/s
   function step(dt) {
     s.t += dt;
     if (!s.on) { s.rpm += (0 - s.rpm) * Math.min(1, dt * 5); s.speed = Math.max(0, s.speed - 12 * dt); s.throttle = 0; return; }
     if (s.auto) { s.cruise = NAV.target(); s.limit = NAV.step().v; }
     let thr = s.throttle, brk = s.brake;
-    if ((s.cruise > 0 || s.auto) && !thr && !brk) { const e = s.cruise - s.speed; thr = Math.max(0, Math.min(1, e * 0.12 + s.speed / 420)); brk = e < -2 ? Math.min(0.5, -e * 0.03) : 0; }
+    if ((s.cruise > 0 || s.auto) && !thr && !brk) { const e = s.cruise - s.speed; thr = Math.max(0, Math.min(1, e * 0.12 + (s.speed > 1 ? drag(s.speed / 3.6) / pull(s.speed / 3.6) : 0))); brk = e < -2 ? Math.min(0.5, -e * 0.03) : 0; }
     if (fwd() && rpmAt(s.speed, s.gear) > limit() - 100) thr = 0;
     if (!fwd()) thr = s.sel === 'R' && s.speed < 25 ? thr * 0.4 : 0;
     { const p = thr - Math.min(1, brk * 2) - (!thr && !brk && s.speed > 5 ? 0.12 : 0); s.power += (p - s.power) * Math.min(1, dt * 6); }
     const v = s.speed / 3.6, drive = fwd() || s.sel === 'R', sporty = s.mode === 'sport' || s.mode === 'sport+' || s.sel === 'S';
-    const acc = (drive ? thr * Math.min(4.6, 95 / Math.max(6, v)) : 0) - 0.12 - 0.00042 * v * v - brk * 8.5;
+    const acc = (drive ? thr * pull(v) : 0) - drag(v) - brk * 8.5;
     s.speed = Math.max(0, Math.min(250, s.speed + acc * 3.6 * dt));
     if (s.sel === 'P') s.speed = Math.max(0, s.speed - 40 * dt);
     shiftT -= dt;
     if ((s.sel === 'D' || s.sel === 'S') && shiftT <= 0) {
-      const up = 1700 + thr * 2500 + (sporty ? 700 : 0), down = 1050 + thr * 900 + (sporty ? 400 : 0);
+      const dsl = car().diesel, push = s.throttle ? thr : thr * 0.55, low = (dsl ? 1500 : 1700) + (sporty ? 600 : 0);            // full throttle: up to just before the red
+      const up = low + push * ((dsl ? 4800 : 6700) - low), down = (dsl ? 1000 : 1050) + push * (dsl ? 700 : 1300) + (sporty ? 400 : 0);
       if (s.gear < 8 && rpmAt(s.speed, s.gear) > up) { s.gear++; shiftT = 0.45; }
       else if (s.gear > 1 && rpmAt(s.speed, s.gear) < down && rpmAt(s.speed, s.gear - 1) < up - 150) { s.gear--; shiftT = 0.3; }
     }
@@ -73,7 +75,7 @@ const CAR = (() => {
     const km = s.speed / 3600 * dt; s.odo += km; s.trip += km; if (s.mode === 'eco') s.gain += km * 0.08; if (s.sel !== 'R') NAV.move(km * 1000, dt);
     s.fuel = Math.max(0, s.fuel - km * s.avg / 100 / 70);
     if (s.speed > 1) s.avgv += (s.speed - s.avgv) * dt * 0.01;
-    if (s.speed > 5) s.avg += ((3.2 + thr * 14) - s.avg) * dt * 0.01;
+    if (s.speed > 5) s.avg += ((3.2 + thr * 14) * car().thirst - s.avg) * dt * 0.01;
   }
   const range = () => Math.round(s.fuel * 70 / Math.max(3, s.avg) * 100 / 10) * 10;
   return { s, step, range, shift, limit };
@@ -85,13 +87,37 @@ const EQUIP = (() => {
     ['cruise', 'Cruise control', 1], ['acc', 'Active cruise control (distance bars)', 1], ['sld', 'Speed limiter', 1], ['hdc', 'Hill descent control', 1], ['lane', 'Lane and traffic assist', 1],
     ['ibrake', 'Collision warning', 1], ['nivi', 'Night vision', 1], ['sign', 'Road signs (speed limit, no overtaking)', 1], ['msa', 'Start/stop', 1], ['eco', 'Eco Pro foresight and gained range', 1],
     ['shift', 'Shift lights (Sport)', 1], ['power', 'Power gauge (Sport)', 1], ['zoom', 'Number zoom', 1], ['rear3', 'Rear seat belts: three seats (off = two)', 1], ['digi', 'Digital speed', 1], ['hud', 'Head-up display', 1]];
-  const BODY = [['5', '5 Series Touring'], ['4', '5 Series saloon'], ['2', '5 Series Gran Turismo'], ['6', '6 Series coupé'], ['7', '6 Series convertible'], ['1', '6 Series Gran Coupé'], ['3', '7 Series'], ['9', 'X5'], ['a', 'X6']];
-  const LOGO = [['0', 'BMW'], ['1', 'M550d'], ['2', 'M50d'], ['8', 'X5 M50d'], ['9', 'X6 M50d']];              // welcome picture, and the badge in the rev counter
+  /* the cars that came with a 6WB and their engines (kW).  Code of the car picture in the cluster, name, weight in t, diesels, petrols.  Weight, final
+   * drive and wheels are rounded and only for the feel of driving; what the cluster shows (dial, red, badge) is BMW's own */
+  const BODY = [
+    ['5', '5 Series Touring (F11)', 1.82, '518d 110, 520d 140, 525d 160, 530d 190, 535d 230, M550d 280', '520i 135, 528i 180, 535i 225, 550i 330'],
+    ['4', '5 Series saloon (F10)', 1.70, '518d 110, 520d 140, 525d 160, 530d 190, 535d 230, M550d 280', '520i 135, 528i 180, 535i 225, 550i 330'],
+    ['2', '5 Series Gran Turismo (F07)', 1.98, '520d 135, 530d 190, 535d 230', '535i 225, 550i 330'],
+    ['6', '6 Series coupé (F13)', 1.75, '640d 230', '640i 235, 650i 330'],
+    ['7', '6 Series convertible (F12)', 1.87, '640d 230', '640i 235, 650i 330'],
+    ['1', '6 Series Gran Coupé (F06)', 1.80, '640d 230', '640i 235, 650i 330'],
+    ['3', '7 Series (F01)', 1.88, '730d 190, 740d 230, 750d 280', '730i 190, 740i 235, 750i 330, 760i 400'],
+    ['9', 'X5 (F15)', 2.08, '25d 170, 30d 190, 40d 230, M50d 280', '35i 225, 50i 330'],
+    ['a', 'X6 (F16)', 2.08, '30d 190, 40d 230, M50d 280', '35i 225, 50i 330']].map(([id, name, t, d, p]) => ({ id, name, t, x: id === '9' || id === 'a',
+      engines: [[d, true], [p, false]].flatMap(([l, diesel]) => l.split(', ').map(x => x.split(' ')).map(([n, kw]) => ({ name: n, kw: +kw, diesel }))) }));
+  const LOGO = [['', 'of the car'], ['0', 'BMW'], ['1', 'M550d'], ['2', 'M50d'], ['8', 'X5 M50d'], ['9', 'X6 M50d']];              // welcome picture, and the badge in the rev counter
   const MODES = [['5', 'Sport+, Sport, Comfort, Comfort+, Eco Pro'], ['3', 'Sport+, Sport, Comfort, Eco Pro'], ['4', 'Sport, Comfort, Eco Pro'], ['2', 'Sport+, Sport, Comfort, Comfort+'], ['1', 'Sport+, Sport, Comfort'], ['0', 'no list']];
-  const e = { body: '5', diesel: false, logo: '0', modes: '5' }; for (const [k, , d] of LIST) e[k] = !!d;
+  const e = { body: '5', engine: '530d', badge: '', modes: '5' }; for (const [k, , d] of LIST) e[k] = !!d;
   try { Object.assign(e, JSON.parse(localStorage.getItem('nbtemu.equip') || '{}')); } catch { }
   const save = () => { try { localStorage.setItem('nbtemu.equip', JSON.stringify(e)); } catch { } };
-  return { LIST, BODY, LOGO, MODES, e, save };
+  const body = () => BODY.find(b => b.id === e.body) || BODY[0]; let now = null;
+  /* another car keeps the engine if it exists there, else the one of the same fuel that is nearest in power */
+  function choose(b, engine) {
+    const was = now || { kw: 190, diesel: true }; e.body = b; const l = body().engines, d = x => Math.abs(x.kw - was.kw) + (x.diesel === was.diesel ? 0 : 1000);
+    const g = l.find(x => x.name === engine) || l.reduce((a, x) => d(x) < d(a) ? x : a); e.engine = g.name; const x = body().x, big = g.kw >= 165;
+    now = { ...g, body: body(), red: g.diesel ? 5400 : 7000, mass: body().t + (g.kw - 140) * 0.0012, circ: x ? 2.32 : 2.05,
+            final: (g.diesel ? big ? 2.47 : 2.81 : g.kw < 200 ? 3.23 : g.kw < 300 ? 3.08 : 2.81) * (x ? 1.18 : 1), thirst: (g.diesel ? 0.85 : 1.15) * Math.pow(g.kw / 190, 0.35),
+            logo: g.name === 'M550d' ? '1' : g.name === 'M50d' ? e.body === '9' ? '8' : '9' : '0', gauge: [80, 160, 240, 320, 400].findIndex(k => k >= g.kw) };
+    return now;
+  }
+  if (+e.logo) e.engine = e.logo === '1' ? 'M550d' : 'M50d';                    // logo, diesel: saved by older versions
+  choose(e.body, e.engine); delete e.diesel; delete e.logo;
+  return { LIST, BODY, LOGO, MODES, e, save, choose, car: () => now };
 })();
 
 /* ---- the head unit's cluster list ---- */

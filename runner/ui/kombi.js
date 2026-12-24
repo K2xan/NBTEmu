@@ -35,8 +35,8 @@ const KOMBI = (() => {
     a[0] = 0xff; a[1] = b(e.power) * 4; a[2] = parseInt(e.body, 16) << 4 | 0xd; a[3] = b(e.msa);
     a[4] = (e.acc ? 2 : b(e.cruise || e.sld)) | b(e.hdc) << 2 | b(e.lane) << 3 | b(e.nivi) << 4 | 0x60;
     a[5] = b(e.hud) << 1; a[6] = b(e.sld) | b(e.ibrake) << 4; a[7] = b(e.eco); a[8] = a[13] = b(e.ibrake); a[9] = a[10] = 1; a[11] = e.sign ? 3 : 0; a[15] = b(e.shift); a[16] = a[17] = b(e.lane); a[18] = a[19] = 1;
-    k[0] = 0x30; k[1] = 0x86; k[2] = 7; k[3] = 1; k[7] = 0x15 + b(e.rear3) * 0x10; k[14] = k[15] = b(e.nivi); k[16] = 1; k[17] = k[18] = b(e.zoom); k[19] = k[20] = k[21] = 1; k[23] = b(e.digi); k[25] = +e.logo; k[28] = b(e.hud); k[31] = 1;
-    p[17] = b(e.diesel); p[25] = p[26] = 0x60; p[27] = p[28] = p[29] = p[30] = 1; p[40] = b(e.hud);                                               // 25..30: times of the welcome picture
+    k[0] = 0x30; k[1] = 0x86; k[2] = 7; k[3] = 1; k[7] = 0x15 + b(e.rear3) * 0x10; k[14] = k[15] = b(e.nivi); k[16] = 1; k[17] = k[18] = b(e.zoom); k[19] = k[20] = k[21] = 1; k[23] = b(e.digi); k[25] = +(e.badge || EQUIP.car().logo); k[28] = b(e.hud); k[31] = 1;
+    p[17] = b(EQUIP.car().diesel); p[25] = p[26] = 0x60; p[27] = p[28] = p[29] = p[30] = 1; p[40] = b(e.hud);                                               // 25..30: times of the welcome picture
     o.Blk300C_ECO_FDS_Codierdatengruppe = '00'.repeat(14) + '0' + e.modes + '51423425760000000000000000000001' + (e.eco ? '011f' : '0100');            // 14 = entries of the mode list, 32 = the Eco Pro tips
     o.Blk3003_FZG_Ausstattung_Codierdatengruppe = h(a); o.Blk3000_Anzeige_Konfiguration_Codierdatengruppe = h(k); o.Blk300B_KI_Parameter_Codierdatengruppe = h(p);
   }
@@ -87,8 +87,8 @@ const KOMBI = (() => {
     o.CC_ACSM_ST_BLT_CT_SOCCU = { belted: '2801', open: '2001' }[s.rear] || '5002';
     o.CC_DME1_STAT_ENG_STA_AUTO = on && s.stop ? '04' : '00';                                                                                         // start/stop: 4 = engine stopped, 2 = not available now
     // shift lights: 8 steps with the petrol scale, 6 with the diesel one, 0x10 = flash; the cluster shows them in Sport only
-    const n = e.diesel ? 6 : 8, top = CAR.limit() - 300, st = Math.max(0, Math.min(n, Math.ceil((s.rpm - (top - 1500)) / 1500 * n))); o.CC_DME1_CTR_SHLI = hx(on ? st | (st === n ? 0x10 : 0) : 0, 1);
-    o.CC_DME1_DISP_SW_DRDY_S = '02' + hx(on && !s.stop ? Math.max(0, Math.min(100, s.power * Math.min(1, s.rpm / CAR.limit() * 1.3) * 100)) : 0, 1);  // power gauge: end of the scale (2 = 240 kW), per cent
+    const n = EQUIP.car().diesel ? 6 : 8, top = CAR.limit() - 300, st = Math.max(0, Math.min(n, Math.ceil((s.rpm - (top - 1500)) / 1500 * n))); o.CC_DME1_CTR_SHLI = hx(on ? st | (st === n ? 0x10 : 0) : 0, 1);
+    o.CC_DME1_DISP_SW_DRDY_S = hx(EQUIP.car().gauge, 1) + hx(on && !s.stop ? Math.max(0, Math.min(100, s.power * Math.min(1, s.rpm / CAR.limit() * 1.3) * EQUIP.car().kw / (80 + 80 * EQUIP.car().gauge) * 100)) : 0, 1);  // power gauge: end of the scale (0..4 = 80..400 kW), per cent of it
     // Eco Pro: foresight before the next turn of the sample route (13 roundabout, 15 junction, 9 lower limit) and the range gained
     const eco = on && e.eco && s.mode === 'eco', tip = eco && s.auto && s.speed > 30 && NAV.target() < NAV.step().v - 3 ? { 34: 13, 7: 15, 8: 15 }[NAV.step().type] || 9 : !eco || s.auto ? 0 : s.throttle > 0.6 ? 1 : s.sel === 'M' ? 5 : s.speed > 130 ? 2 : s.sel === 'D' && s.speed < 1 && !s.stop ? 6 : 0;   // without the route: 1 less throttle, 5 to D, 2 slower, 6 to N
     o.pEcoTipDisplayed_EcoTipDisplayed = hx(tip === 9 && mph < 1 ? 10 : tip, 1); o.CC_ICM_QL_DISP_DCRN_ASST = tip > 8 ? '0000' : '00ff';

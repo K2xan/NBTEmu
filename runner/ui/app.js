@@ -315,10 +315,14 @@ $('simWarnNo').addEventListener('change', e => { const v = e.target.value.trim()
 const lvlBtns = document.querySelectorAll('[data-warnlvl]'); lvlBtns.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.warnlvl; CAR.s.brakeWarn = CAR.s.brakeWarn === n ? 0 : n; lvlBtns.forEach(x => x.classList.toggle('on', +x.dataset.warnlvl === CAR.s.brakeWarn)); }));
 /* equipment: a change reaches the cluster with the next signals (kombi.js, coding) */
 { const e = EQUIP.e, put = () => EQUIP.save();
-  for (const [v, n] of EQUIP.BODY) $('eqBody').add(new Option(n, v)); $('eqBody').value = e.body; $('eqBody').addEventListener('change', x => { e.body = x.target.value; put(); });
-  for (const [id, k, l] of [['eqLogo', 'logo', EQUIP.LOGO], ['eqModes', 'modes', EQUIP.MODES]]) { for (const [v, n] of l) $(id).add(new Option(n, v)); $(id).value = e[k]; $(id).addEventListener('change', x => { e[k] = x.target.value; put(); }); }
-  $('eqFuel').value = e.diesel ? '1' : ''; $('eqFuel').addEventListener('change', x => { e.diesel = !!x.target.value; put(); });
-  for (const [k, n] of EQUIP.LIST) { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = e[k]; c.addEventListener('change', () => { e[k] = c.checked; put(); }); l.append(c, ' ' + n); $('eqList').append(l); } }
+  for (const b of EQUIP.BODY) $('eqBody').add(new Option(b.name, b.id));
+  const engines = () => { const c = EQUIP.car(), E = $('eqEngine'); E.replaceChildren(...[['Diesel', true], ['Petrol', false]].map(([n, d]) => { const o = document.createElement('optgroup'); o.label = n; o.append(...c.body.engines.filter(g => g.diesel === d).map(g => new Option(`${g.name}, ${g.kw} kW (${Math.round(g.kw * 1.35962)} hp)`, g.name))); return o; }));
+    $('eqBody').value = c.body.id; E.value = c.name; $('eqInfo').textContent = `${c.diesel ? 'Diesel' : 'Petrol'} rev counter to ${c.diesel ? 6 : 7}, red from ${c.red} rpm. Power gauge to ${80 + 80 * c.gauge} kW.`; };
+  $('eqBody').addEventListener('change', x => { EQUIP.choose(x.target.value, e.engine); const r = !'67'.includes(e.body); if (e.rear3 !== r) { e.rear3 = r; boxes.rear3.checked = r; } engines(); put(); });     // coupé and convertible: two rear seats
+  $('eqEngine').addEventListener('change', x => { EQUIP.choose(e.body, x.target.value); engines(); put(); }); engines();
+  for (const [id, k, l] of [['eqLogo', 'badge', EQUIP.LOGO], ['eqModes', 'modes', EQUIP.MODES]]) { for (const [v, n] of l) $(id).add(new Option(n, v)); $(id).value = e[k]; $(id).addEventListener('change', x => { e[k] = x.target.value; put(); }); }
+  const boxes = {};
+  for (const [k, n] of EQUIP.LIST) { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = e[k]; boxes[k] = c; c.addEventListener('change', () => { e[k] = c.checked; put(); }); l.append(c, ' ' + n); $('eqList').append(l); } }
 /* any signal of the cluster firmware by its name; the emulator ignores a wrong length, so check it here */
 { let len = null; const load = async () => { if (len) return true; try { const t = await (await fetch(KOMBI.base + '/signals')).text(), m = {}; for (const l of t.split('\n')) { const [n, c] = l.split(' '); if (n) m[n] = +c; } if (!Object.keys(m).length) return false; len = m; $('sigNames').append(...Object.keys(m).sort().map(n => new Option(`${m[n]} bytes`, n))); return true; } catch { return false; } };
   $('sigName').addEventListener('focus', load); $('sigName').addEventListener('input', async e => { await load(); const n = len && len[e.target.value]; if (n) $('sigInfo').textContent = `${n} byte${n > 1 ? 's' : ''}`; });
