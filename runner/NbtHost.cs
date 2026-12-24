@@ -239,6 +239,8 @@ public class NbtHost : Form {
             case "mute": audio.Muted = arg == "1"; break;
             case "nav": try { NavSend(Convert.FromBase64String(arg)); } catch (FormatException) { } break;
             case "nav-stop": NavStop(); break;
+            case "report": MakeReport(); break;
+            case "report-show": try { if (report != null) Process.Start("explorer.exe", "/select,\"" + report + "\""); } catch { } break;
             case "stop": Close(); break;
             case "fullscreen": ToggleFullscreen(); break;
             case "open-folder": try { Process.Start("explorer.exe", live); } catch { } break;
@@ -272,6 +274,22 @@ public class NbtHost : Form {
         }
     }
     void NavStop() { lock (navLock) { var p = nav; nav = null; if (p != null) try { p.StandardInput.BaseStream.Close(); } catch (IOException) { } } }   // end of input: the head unit cleans up
+    /* ---- "Make log": NbtReport.cs collects the logs, this adds the state of the window ---- */
+    string report; bool reporting;
+    async void MakeReport() {
+        if (reporting) return; reporting = true;
+        try {
+            byte[] png = null;
+            try { using (var ms = new MemoryStream()) { var shot = web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms); if (await Task.WhenAny(shot, Task.Delay(5000)) == shot) { await shot; png = ms.ToArray(); } } } catch { }
+            var s = new StringBuilder("Head unit\r\n"); bool run = !qemu.HasExited;
+            s.Append("  Running: " + (run ? "yes" : "no, exit code " + ExitCode()) + ", window open for " + (int)(DateTime.Now - started).TotalSeconds + " s\r\n");
+            s.Append("  Pictures from iDrive: " + frames + ", GPU rendering: " + (glActive ? "yes" : "no") + "\r\n  Cluster software: " + (kombiUp ? "running" : "not running") + "\r\n");
+            s.Append("  One processor core: " + (File.Exists(Path.Combine(live, "one-core.txt")) ? "yes" : "no") + "\r\n  Last command: " + lastCmd + "\r\n");
+            string text = s.ToString(); report = await Task.Run(() => NbtReport.Make(root, text, png));
+            PostJson(new Dictionary<string, object> { { "t", "report" }, { "file", Path.GetFileName(report) } });
+        } catch (Exception e) { PostJson(new Dictionary<string, object> { { "t", "report" }, { "error", e.Message } }); }
+        reporting = false;
+    }
     void SetAux(string mode) {
         if (mode == "wav") {
             using (var d = new OpenFileDialog { Title = "Audio for the AUX input", Filter = "WAV files (*.wav)|*.wav|All files|*.*" })
@@ -459,6 +477,7 @@ public class NbtHost : Form {
     }
 
     /* ---- status ---- */
+    string ExitCode() { try { return qemu.ExitCode.ToString(); } catch (InvalidOperationException) { return "unknown"; } }      // PowerShell started it: Windows may not tell
     void PostStatus() {
         try {   /* automation inbox: lines in runner\live\cmd.txt are sent like UI input (tests, scripted demos) */
             string inbox = Path.Combine(live, "cmd.txt");
@@ -479,7 +498,7 @@ public class NbtHost : Form {
         double latMed = -1; lock (latencies) if (latencies.Count > 0) { var l = new List<double>(latencies); l.Sort(); latMed = l[l.Count / 2]; }
         var sticks = new List<object>(); lock (usb.Sticks) foreach (var u in usb.Sticks) sticks.Add(u.Source);
         PostJson(new Dictionary<string, object> {
-            { "t", "status" }, { "running", running }, { "exit", running ? 0 : qemu.ExitCode }, { "uptime", (int)up },
+            { "t", "status" }, { "running", running }, { "exit", running ? "0" : ExitCode() }, { "uptime", (int)up },
             { "frames", frames }, { "fps", fps }, { "seq", lastSeq }, { "latency", lastLatency }, { "latencyMedian", latMed },
             { "lastCmd", lastCmd }, { "sound", audio.State }, { "soundFrames", audio.Frames }, { "level", audio.Level }, { "muted", audio.Muted },
             { "aux", audio.Aux.Status }, { "auxMode", audio.Aux.Mode }, { "auxActive", audio.AuxActive }, { "labels", audio.ActiveLabels },

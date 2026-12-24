@@ -4,9 +4,9 @@
 Only files on the lists below are copied; afterwards every file is checked for BMW content, activation codes and personal data."""
 import glob, hashlib, os, re, shutil, subprocess, sys, zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); P = lambda *a: os.path.join(ROOT, *a)
-SOURCE = '''.gitignore .gitattributes .github/ISSUE_TEMPLATE/*.yml CONTRIBUTING.md docs/images/*.png README.md LICENSE* NBTemu-Live.bat kombi/*.c kombi/*.h kombi/build.sh kombi/start.ps1 kombi/start.sig
+SOURCE = '''.gitignore .gitattributes .github/ISSUE_TEMPLATE/*.yml CONTRIBUTING.md docs/images/*.png README.md VERSION LICENSE* NBTemu-Live.bat kombi/*.c kombi/*.h kombi/build.sh kombi/start.ps1 kombi/start.sig
 emu/src/*.c emu/src/*.h emu/make_extra.sh emu/cars/f11.txt boot/stub.elf
-runner/live.ps1 runner/NbtHost.cs runner/NbtUsb.cs runner/NbtLive.cs runner/ui/* runner/ssh/config
+runner/live.ps1 runner/NbtHost.cs runner/NbtUsb.cs runner/NbtReport.cs runner/NbtLive.cs runner/ui/* runner/ssh/config
 tools/swfl.py tools/lzo.py tools/extract.py tools/build/build.py tools/build/ifs.py tools/build/lzo.py tools/build/img_shell.py tools/build/stub.S tools/build/stub.ld
 tools/emu/gen_starter_cfg.py tools/emu/mkcoding.py tools/emu/mklive.py tools/emu/nfx.py tools/emu/shaderdb.py tools/emu/shadertable.py tools/emu/fa2profile.py
 tools/dsi/mksync.py tools/mods/navsim.py tools/mods/nav_guest.sh tools/kombi/*.py tools/kombi/*.c tools/qsys/qgcc tools/qsys/start.c tools/setup/*.py tools/setup/*.c tools/setup/*.cs tests/live.sh tests/install.sh

@@ -70,6 +70,7 @@ if (wv) {
     const m = e.data;
     if (m.t === 'gl') { glQueue.push(m); glPump(); return; }
     if (m.t === 'serial') { const s = atob(m.b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); serAdd(m.unit, m.dir, b); return; }
+    if (m.t === 'report') { reportDone(m); return; }
     if (m.t === 'nav') { navEnd(m.code); return; }
     if (m.t === 'hud') { HUD.feedB64(m.b64, m.tx); return; }
     if (m.t === 'hudreset') { HUD.reset(); return; }
@@ -86,10 +87,10 @@ const fpsHist = [];
 function fmtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); }
 function status(m) {
   const st = $('state'), dot = $('navDot'), conn = $('conn');
-  if (!m.running) { st.textContent = 'Stopped'; st.className = 'badge b-stop'; dot.className = 'live-dot'; $('bootText').textContent = `The emulator stopped (exit code ${m.exit}).`; $('boot').classList.remove('hide'); }
+  if (!m.running) { st.textContent = 'Stopped'; st.className = 'badge b-stop'; dot.className = 'live-dot'; $('bootText').textContent = `The emulator stopped (exit code ${m.exit}).`; $('bootSub').textContent = 'Press Make log for a bug report.'; $('boot').classList.remove('hide'); }
   else if (!m.frames) { st.textContent = 'Starting'; st.className = 'badge b-boot'; dot.className = 'live-dot on';
     $('bootBar').style.width = Math.min(97, m.uptime / 80 * 100) + '%';
-    $('bootSub').textContent = m.uptime < 15 ? 'QNX kernel and drivers' : m.uptime < 40 ? 'system services (starter, MOST, DSI)' : 'HMI starting (about 60–90 s in total)'; }
+    $('bootSub').textContent = m.uptime > 180 ? 'This takes longer than usual. Press Make log for a bug report.' : m.uptime < 15 ? 'QNX kernel and drivers' : m.uptime < 40 ? 'system services (starter, MOST, DSI)' : 'HMI starting (about 60–90 s in total)'; }
   else { st.textContent = 'Running'; st.className = 'badge b-run'; dot.className = 'live-dot on'; }
   conn.className = 'conn ' + (m.running ? 'ok' : 'bad'); $('connText').textContent = m.running ? 'connected' : 'stopped';
   $('uptime').textContent = 'Uptime ' + fmtTime(m.uptime);
@@ -264,6 +265,16 @@ $('usbAuto').onchange = e => post('usb-auto ' + (e.target.checked ? 1 : 0));
 $('mute').onchange = e => post('mute ' + (e.target.checked ? 1 : 0));
 $('logBtn').onclick = () => post('log');
 $('openFolder').onclick = () => post('open-folder');
+/* "Make log": MakeReport in NbtHost.cs writes a zip into the folder logs; the button is also on the start picture, for a head unit that does not come up */
+const logBtns = document.querySelectorAll('.makelog');
+logBtns.forEach(b => { for (const ev of ['pointerdown', 'click', 'wheel']) b.addEventListener(ev, e => e.stopPropagation());
+  b.addEventListener('click', () => { logBtns.forEach(x => { x.disabled = true; x.textContent = 'Making log...'; }); post('report'); }); });
+function reportDone(m) {
+  logBtns.forEach(x => { x.disabled = false; x.textContent = m.error ? 'Log failed' : 'Log made'; }); setTimeout(() => logBtns.forEach(x => { if (!x.disabled) x.textContent = 'Make log'; }), 4000);
+  $('reportInfo').textContent = m.error ? 'That did not work: ' + m.error : `Saved in the NBTemu folder: logs\\${m.file}. Look through it before you share it.`;
+  if (!m.error) { $('showLog').hidden = false; post('report-show'); }
+}
+$('showLog').onclick = () => post('report-show');
 $('stopBtn').onclick = () => { if (confirm('Stop the emulator and close NBTemu?')) post('stop'); };
 function toggleFull() { document.body.classList.toggle('full'); post('fullscreen'); }
 $('fullBtn').onclick = toggleFull;

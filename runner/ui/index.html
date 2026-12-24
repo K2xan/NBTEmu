@@ -18,7 +18,8 @@
   <a class="nav" data-tab="serial"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M10 12h.01M13 12h.01M16 12h.01"/></svg>Serial ports</a>
   <a class="nav" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Logs &amp; stats</a>
   <div class="side-foot">
-    <a class="link" id="openFolder">Live folder…</a>
+    <a class="link" id="openFolder" title="Opens the folder runner\live">Files…</a>
+    <button class="btn makelog" title="One zip file with the logs, for a bug report. Nothing is sent.">Make log</button>
     <span class="conn" id="conn"><span class="dot"></span><span id="connText">starting</span></span>
   </div>
 </aside>
@@ -52,7 +53,7 @@
         <div class="display bezel" id="display">
           <div class="screen-wrap"><canvas id="screen" width="1280" height="480"></canvas>
             <div class="boot" id="boot"><div class="spinner"></div><div id="bootText">Starting the car's head unit…</div>
-              <div class="bar"><div id="bootBar"></div></div><div class="muted small" id="bootSub">the HMI needs about 60–90 s</div></div>
+              <div class="bar"><div id="bootBar"></div></div><div class="muted small" id="bootSub">the HMI needs about 60–90 s</div><button class="btn makelog" title="Takes longer than two minutes? Make a log for a bug report">Make log</button></div>
           </div>
         </div>
       </section>
@@ -190,6 +191,10 @@
           <div class="stat"><div class="stat-v" id="sFrames">0</div><div class="stat-l">frames</div></div>
         </div>
         <canvas id="spark" class="spark" width="600" height="90"></canvas>
+        <div class="group"><div class="group-h">Something wrong?</div>
+          <div class="row"><button class="btn makelog">Make log</button><button class="btn" id="showLog" hidden>Show the file</button></div>
+          <div class="muted small" id="reportInfo">Puts the logs, some facts about this PC and a picture of this window in one zip file, for a bug report. Nothing is sent.</div>
+        </div>
         <div class="row"><span class="group-h">Guest console</span><div class="grow"></div><button class="btn" id="logBtn">Refresh</button></div>
         <pre class="log" id="log">(press Refresh)</pre>
       </div>

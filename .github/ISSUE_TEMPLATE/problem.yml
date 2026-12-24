@@ -15,6 +15,7 @@ body:
     id: version
     attributes:
       label: NBTemu version
+      placeholder: "0.1.2 (in the file VERSION)"
     validations:
       required: true
   - type: input
@@ -27,9 +28,8 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: "runner\\live\\console.log, and runner\\live\\stuck.txt if it exists. Read them before posting."
-      render: text
+      label: Log
+      description: "Press Make log at the bottom left of the window and drag the zip file from the folder logs in here. Look through it first. If the window does not open, paste the error message."
   - type: checkboxes
     id: check
     attributes:

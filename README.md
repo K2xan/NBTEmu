@@ -99,7 +99,11 @@ decoding of the phone's messages are not part of this test.
 
 ## Problems and contributions
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Never attach BMW files, activation codes or your VIN.
+Press **Make log** at the bottom left of the window. It puts the logs, some facts about your PC (Windows version, processor, memory, graphics card) and a picture of the
+window in one zip file in the folder `logs`, and shows you the file. Nothing is sent. Your Windows user name, computer name and VINs are taken out of the texts, but look
+through the file before you share it. Then open an issue and attach it.
+
+See also [CONTRIBUTING.md](CONTRIBUTING.md). Never attach BMW files, activation codes or your VIN.
 
 ## Building it yourself
 

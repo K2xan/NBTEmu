@@ -10,6 +10,7 @@
 /docs/*
 !/docs/images/
 !/README.md
+!/VERSION
 !/LICENSE*
 !/NBTemu-Live.bat
 !/kombi/

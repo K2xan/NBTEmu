@@ -2,15 +2,14 @@
 
 ## Reporting a problem
 
-Open an issue and say what you did, what you expected and what happened. Useful files, all in the NBTemu folder:
+Open an issue and say what you did, what you expected and what happened. Attach a log:
 
-| Problem | Files |
-|---|---|
-| The setup stops | the text in the setup window |
-| The head unit stays on "loading" | `runner\live\stuck.txt` if it exists, and `runner\live\console.log` |
-| Anything else in the window | `runner\live\console.log`, `runner\live\nbtemu-host.log` |
+- **The window is open**, also when the head unit stays on "loading": press **Make log** at the bottom left and attach the zip file from the folder `logs`.
+- **The window does not open:** the text of the error message.
+- **The setup stops:** the text in the setup window.
 
-Please add your Windows version and processor. Read the files before you post them: they can contain folder names and Wi-Fi or computer names from your PC.
+The log contains the NBTemu version, your Windows version and processor. User name, computer name and VINs are taken out of the texts. Look through the file before you
+post it: it can still contain names of folders and USB sticks, and `window.png` shows what was on the screen.
 
 ## Never post or commit
 

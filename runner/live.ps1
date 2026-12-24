@@ -94,6 +94,8 @@ function Wait-Start {
   if ((Read-Console).Contains('System page at')) { 'This PC gets stuck with two processor cores, so the head unit starts with one. Delete this file to try two again.' | Out-File $OneFile -Encoding utf8 }
 }
 Remove-Item (Join-Path $Live 'console.log') -ErrorAction SilentlyContinue      # the old one says nothing about this start
+# if anything below fails: stop what was started, or NBTemu.exe waits for it and never shows the error
+trap { foreach ($x in $kombi, $qemu) { if ($x -and -not $x.HasExited) { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } }; break }
 $T0 = Get-Date; $qemu = Start-HeadUnit
 
 # BMW's instrument cluster + head-up display software (kombi\), shown in the window's cluster card
@@ -106,8 +108,8 @@ $useWeb = (-not $Classic) -and (Test-Path (Join-Path $wv2 'Microsoft.Web.WebView
 if ($useWeb) {
   $core = Join-Path $wv2 'Microsoft.Web.WebView2.Core.dll'; $wf = Join-Path $wv2 'Microsoft.Web.WebView2.WinForms.dll'
   Add-Type -Path $core, $wf
-  Add-Type -Path (Join-Path $PSScriptRoot 'NbtHost.cs'), (Join-Path $PSScriptRoot 'NbtUsb.cs') `
-           -ReferencedAssemblies System.Windows.Forms, System.Drawing, System.Web.Extensions, $core, $wf
+  Add-Type -Path (Join-Path $PSScriptRoot 'NbtHost.cs'), (Join-Path $PSScriptRoot 'NbtReport.cs'), (Join-Path $PSScriptRoot 'NbtUsb.cs') `
+           -ReferencedAssemblies System.Windows.Forms, System.Drawing, System.Web.Extensions, System.IO.Compression, $core, $wf
 } else {
   Add-Type -Path (Join-Path $PSScriptRoot 'NbtLive.cs'), (Join-Path $PSScriptRoot 'NbtUsb.cs') -ReferencedAssemblies System.Windows.Forms, System.Drawing
 }
