@@ -89,10 +89,9 @@ decoding of the phone's messages are not part of this test.
 
 - This is an early version. So far it has been tested on Windows 11 with an Intel processor.
 - The emulator is made for exactly these firmware versions, because it relies on fixed addresses in them.
-- The car around the head unit is simulated. Something that works here can still behave differently in a real car: test carefully, and never while driving.
+- The car around the head unit is simulated. Something that works here can still behave differently in a real car.
 - The coding of the virtual car is an F11 with navigation, 6WB and HUD (`emu/cars/f11.txt`). The cluster's coding values were chosen by hand.
 - On some PCs (seen on an AMD Ryzen 7 7700) BMW's software gets stuck when it wakes the second processor core. NBTemu notices that after about 10 seconds and starts the head unit with one core instead (this workaround has not been confirmed on such a PC yet). It remembers this in `runner\live\one-core.txt`; `stuck.txt` next to it shows where it got stuck.
-- There is no way around BMW's activation codes in here, and there won't be.
 
 ## Problems and contributions
 
