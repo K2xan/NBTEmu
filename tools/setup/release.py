@@ -55,7 +55,9 @@ def qemu(dst, src=r'C:\Program Files\qemu'):
 Taken from the Windows installer that qemu.org links to (https://qemu.weilnetz.de/w64/).
 
 QEMU is free software under the GNU General Public License, version 2 (COPYING); some parts are under the LGPL (COPYING.LIB)
-or other free licences.  Source code: https://download.qemu.org/qemu-%s.tar.xz
+or other free licences.  Source code: these files were built from commit e470268ff446ec56728215a987ed166d5ed8fb64 of
+https://github.com/stweil/qemu (QEMU %s with changes for Windows).  That source, and the official QEMU source with the
+firmware sources, are next to NBTemu.zip on the GitHub release page of NBTemu.
 The DLLs are libraries QEMU was built with (GLib, GTK, SDL, GnuTLS and others, from MSYS2), each under its own free licence:
 https://packages.msys2.org has the licence and source of every package.
 
