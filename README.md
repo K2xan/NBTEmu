@@ -50,7 +50,8 @@ Then:
 |---|---|
 | iDrive screen, controller, menus | yes |
 | 6WB cluster and head-up display | yes: speed, revs, gear, warnings, lists from the head unit |
-| Equipment of the car | selectable: ACC, lane assist, collision warning, night vision, start/stop, shift lights, road signs, HUD and more; petrol or diesel; nine body styles; driving modes; BMW or M50d welcome picture |
+| Car (tab *Vehicle*) | nine cars that came with a 6WB, each with its engines, from 518d to 760i. The rev counter, red area, shifting, power gauge and M badge follow |
+| Equipment of the car | selectable under *Vehicle*: ACC, lane assist, collision warning, night vision, start/stop, shift lights, road signs, HUD and more; driving modes; BMW or M50d welcome picture |
 | Simulated driving | yes, in the window. *Start demo drive* follows a sample route |
 | Turn directions in the cluster | yes, with [nbt-aacp](https://github.com/valinet/nbt-aacp) installed; no phone needed |
 | iDrive settings of the cluster and the HUD (*Settings > Instr. cluster display* and *Head-up display*) | yes, saved over a restart. The brightness follows the slider only roughly |

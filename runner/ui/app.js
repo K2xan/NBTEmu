@@ -315,15 +315,29 @@ $('simWarnNo').addEventListener('change', e => { const v = e.target.value.trim()
 const lvlBtns = document.querySelectorAll('[data-warnlvl]'); lvlBtns.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.warnlvl; CAR.s.brakeWarn = CAR.s.brakeWarn === n ? 0 : n; lvlBtns.forEach(x => x.classList.toggle('on', +x.dataset.warnlvl === CAR.s.brakeWarn)); }));
 /* equipment: a change reaches the cluster with the next signals (kombi.js, coding) */
 { const e = EQUIP.e, put = () => EQUIP.save();
-  for (const b of EQUIP.BODY) $('eqBody').add(new Option(b.name, b.id));
-  const engines = () => { const c = EQUIP.car(), E = $('eqEngine'); E.replaceChildren(...[['Diesel', true], ['Petrol', false]].map(([n, d]) => { const o = document.createElement('optgroup'); o.label = n; o.append(...c.body.engines.filter(g => g.diesel === d).map(g => new Option(`${g.name}, ${g.kw} kW (${Math.round(g.kw * 1.35962)} hp)`, g.name))); return o; }));
-    $('eqBody').value = c.body.id; E.value = c.name; $('eqInfo').textContent = `${c.diesel ? 'Diesel' : 'Petrol'} rev counter to ${c.diesel ? 6 : 7}, red from ${c.red} rpm. Power gauge to ${80 + 80 * c.gauge} kW.`;
-    const t = { short: `${c.body.name.match(/\((\w+)\)/)[1]} ${c.name}`, long: `BMW ${c.body.name} ${c.name}, ${c.diesel ? 'diesel' : 'petrol'}, ${c.kw} kW` }; document.querySelectorAll('[data-car]').forEach(x => { x.textContent = t[x.dataset.car]; }); };
-  $('eqBody').addEventListener('change', x => { EQUIP.choose(x.target.value, e.engine); const r = !'67'.includes(e.body); if (e.rear3 !== r) { e.rear3 = r; boxes.rear3.checked = r; } engines(); put(); });     // coupé and convertible: two rear seats
-  $('eqEngine').addEventListener('change', x => { EQUIP.choose(e.body, x.target.value); engines(); put(); }); engines();
+  const split = b => b.name.match(/^(.*) \((\w+)\)$/), boxes = {}, el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
+  const pick = (body, engine) => { EQUIP.choose(body, engine); const r = !'67'.includes(e.body); if (body !== shown && e.rear3 !== r) { e.rear3 = r; boxes.rear3.checked = r; } show(); put(); };     // coupé and convertible: two rear seats
+  let shown = '';
+  function show() {
+    const c = EQUIP.car(), [, name, code] = split(c.body), hp = Math.round(c.kw * 1.35962);
+    document.querySelectorAll('#carTiles button').forEach(b => { const on = b.dataset.v === c.body.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (shown !== c.body.id) $('carEngines').replaceChildren(...[['Diesel', true], ['Petrol', false]].flatMap(([n, d]) => { const w = el('div', 'engw'); for (const g of c.body.engines.filter(g => g.diesel === d)) { const b = el('button', 'eng', g.name); b.dataset.v = g.name; b.append(el('span', '', g.kw + ' kW')); b.addEventListener('click', () => pick(e.body, g.name)); w.append(b); } return [el('div', 'muted small', n), w]; }));
+    shown = c.body.id; document.querySelectorAll('#carEngines button').forEach(b => { const on = b.dataset.v === c.name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('eqInfo').textContent = `${hp} hp. Rev counter to ${c.diesel ? 6 : 7}, red from ${c.red.toLocaleString('en')} rpm. Power gauge in Sport to ${80 + 80 * c.gauge} kW.`;
+    const t = { short: `${code} ${c.name}`, long: `BMW ${name} (${code}) ${c.name}, ${c.diesel ? 'diesel' : 'petrol'}, ${c.kw} kW` }; document.querySelectorAll('[data-car]').forEach(x => { x.textContent = t[x.dataset.car]; });
+  }
+  for (const b of EQUIP.BODY) {
+    const [, name, code] = split(b), t = el('button', 'cartile'); t.dataset.v = b.id;
+    t.innerHTML = `<svg viewBox="0 0 96 36"><path d="M4 26${EQUIP.SIDE[b.id]}H81a7 7 0 0 0-14 0H29a7 7 0 0 0-14 0z"/><circle cx="22" cy="27" r="5"/><circle cx="74" cy="27" r="5"/></svg>`;
+    t.append(el('span', '', name), el('span', 'muted small', code)); t.addEventListener('click', () => pick(b.id, e.engine)); $('carTiles').append(t);
+  }
   for (const [id, k, l] of [['eqLogo', 'badge', EQUIP.LOGO], ['eqModes', 'modes', EQUIP.MODES]]) { for (const [v, n] of l) $(id).add(new Option(n, v)); $(id).value = e[k]; $(id).addEventListener('change', x => { e[k] = x.target.value; put(); }); }
-  const boxes = {};
-  for (const [k, n] of EQUIP.LIST) { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = e[k]; boxes[k] = c; c.addEventListener('change', () => { e[k] = c.checked; put(); }); l.append(c, ' ' + n); $('eqList').append(l); } }
+  for (const g of new Set(EQUIP.LIST.map(x => x[3]))) {
+    const w = el('div', 'eqlist'); $('eqList').append(el('div', 'eqh', g), w);
+    for (const [k, n] of EQUIP.LIST.filter(x => x[3] === g)) { const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = e[k]; boxes[k] = c; c.addEventListener('change', () => { e[k] = c.checked; put(); }); l.append(c, ' ' + n); w.append(l); }
+  }
+  const all = v => { for (const k in boxes) if (k !== 'rear3') e[k] = boxes[k].checked = v; put(); }; $('eqAll').addEventListener('click', () => all(true)); $('eqNone').addEventListener('click', () => all(false));
+  $('toCar').addEventListener('click', () => showTab('vehicle')); show(); }
 /* any signal of the cluster firmware by its name; the emulator ignores a wrong length, so check it here */
 { let len = null; const load = async () => { if (len) return true; try { const t = await (await fetch(KOMBI.base + '/signals')).text(), m = {}; for (const l of t.split('\n')) { const [n, c] = l.split(' '); if (n) m[n] = +c; } if (!Object.keys(m).length) return false; len = m; $('sigNames').append(...Object.keys(m).sort().map(n => new Option(`${m[n]} bytes`, n))); return true; } catch { return false; } };
   $('sigName').addEventListener('focus', load); $('sigName').addEventListener('input', async e => { await load(); const n = len && len[e.target.value]; if (n) $('sigInfo').textContent = `${n} byte${n > 1 ? 's' : ''}`; });

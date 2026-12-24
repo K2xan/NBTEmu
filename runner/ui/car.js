@@ -83,10 +83,10 @@ const CAR = (() => {
 
 /* ---- equipment: what the car has.  kombi.js makes the cluster's coding data from it, and the cluster takes it while it runs ---- */
 const EQUIP = (() => {
-  const LIST = [                                            // key, name, fitted at first
-    ['cruise', 'Cruise control', 1], ['acc', 'Active cruise control (distance bars)', 1], ['sld', 'Speed limiter', 1], ['hdc', 'Hill descent control', 1], ['lane', 'Lane and traffic assist', 1],
-    ['ibrake', 'Collision warning', 1], ['nivi', 'Night vision', 1], ['sign', 'Road signs (speed limit, no overtaking)', 1], ['msa', 'Start/stop', 1], ['eco', 'Eco Pro foresight and gained range', 1],
-    ['shift', 'Shift lights (Sport)', 1], ['power', 'Power gauge (Sport)', 1], ['zoom', 'Number zoom', 1], ['rear3', 'Rear seat belts: three seats (off = two)', 1], ['digi', 'Digital speed', 1], ['hud', 'Head-up display', 1]];
+  const LIST = [                                            // key, name, fitted at first, group
+    ['cruise', 'Cruise control', 1, 'Driver assistance'], ['acc', 'Active cruise control (distance bars)', 1, 'Driver assistance'], ['sld', 'Speed limiter', 1, 'Driver assistance'], ['hdc', 'Hill descent control', 1, 'Driver assistance'], ['lane', 'Lane and traffic assist', 1, 'Driver assistance'],
+    ['ibrake', 'Collision warning', 1, 'Driver assistance'], ['nivi', 'Night vision', 1, 'Driver assistance'], ['sign', 'Road signs (speed limit, no overtaking)', 1, 'Driver assistance'], ['msa', 'Start/stop', 1, 'Engine and driving modes'], ['eco', 'Eco Pro foresight and gained range', 1, 'Engine and driving modes'],
+    ['shift', 'Shift lights (Sport)', 1, 'Engine and driving modes'], ['power', 'Power gauge (Sport)', 1, 'Engine and driving modes'], ['zoom', 'Number zoom', 1, 'Displays and seats'], ['rear3', 'Third rear seat', 1, 'Displays and seats'], ['digi', 'Digital speed', 1, 'Displays and seats'], ['hud', 'Head-up display', 1, 'Displays and seats']];
   /* the cars that came with a 6WB and their engines (kW).  Code of the car picture in the cluster, name, weight in t, diesels, petrols.  Weight, final
    * drive and wheels are rounded and only for the feel of driving; what the cluster shows (dial, red, badge) is BMW's own */
   const BODY = [
@@ -100,6 +100,10 @@ const EQUIP = (() => {
     ['9', 'X5 (F15)', 2.08, '25d 170, 30d 190, 40d 230, M50d 280', '35i 225, 50i 330'],
     ['a', 'X6 (F16)', 2.08, '30d 190, 40d 230, M50d 280', '35i 225, 50i 330']].map(([id, name, t, d, p]) => ({ id, name, t, x: id === '9' || id === 'a',
       engines: [[d, true], [p, false]].flatMap(([l, diesel]) => l.split(', ').map(x => x.split(' ')).map(([n, kw]) => ({ name: n, kw: +kw, diesel }))) }));
+  /* side views of the tiles (own drawings, front on the left): the line from the front bumper over the roof to the rear one */
+  const SIDE = { 5: 'v-6q0-2 3-3l20-3 11-7q2-1.5 6-1.5h30q6 0 9 3l6 7q3 1 3 3.5v7', 4: 'v-6q0-2 3-3l20-3 11-7q2-1.5 6-1.5h15q5 0 9 3l9 5.5 11 1q4 .5 4 3v8', 2: 'v-6.5q0-2 3-3l20-3 11-7q2-2 6-2h14q10 0 19 6l11 3.5q4 1 4 4v8',
+    6: 'v-6q0-2 3-3l23-3 12-6.5q2-1.5 6-1.5h8q10 0 20 6.5l12 1.5q4 1 4 4v8', 7: 'v-6q0-2 3-3l22-3 9-6 2 .8-5 5.7h15v-3h3v3h7v-3h3v3h12l12 .5q5 .5 5 3.5v7.5', 1: 'v-6q0-2 3-3l21-3 12-6.8q2-1.2 6-1.2h14q9 0 17 5.500l11 2.5q4 1 4 4v8',
+    3: 'v-6.5q0-2 3-3l19-2.5 10-7q2-1.5 6-1.5h18q5 0 9 3l9 5.5 10 1q4 .5 4 3v8', 9: 'v-9q0-2 3-3l19-3 9-7q2-1.5 6-1.5h33q5 0 8 3.5l6 7q4 1 4 4v9', a: 'v-9q0-2 3-3l19-3 9-7q2-1.5 6-1.5h15q11 0 21 6l11 3.5q4 1 4 4v10' };
   const LOGO = [['', 'of the car'], ['0', 'BMW'], ['1', 'M550d'], ['2', 'M50d'], ['8', 'X5 M50d'], ['9', 'X6 M50d']];              // welcome picture, and the badge in the rev counter
   const MODES = [['5', 'Sport+, Sport, Comfort, Comfort+, Eco Pro'], ['3', 'Sport+, Sport, Comfort, Eco Pro'], ['4', 'Sport, Comfort, Eco Pro'], ['2', 'Sport+, Sport, Comfort, Comfort+'], ['1', 'Sport+, Sport, Comfort'], ['0', 'no list']];
   const e = { body: '5', engine: '530d', badge: '', modes: '5' }; for (const [k, , d] of LIST) e[k] = !!d;
@@ -117,7 +121,7 @@ const EQUIP = (() => {
   }
   if (+e.logo) e.engine = e.logo === '1' ? 'M550d' : 'M50d';                    // logo, diesel: saved by older versions
   choose(e.body, e.engine); delete e.diesel; delete e.logo;
-  return { LIST, BODY, LOGO, MODES, e, save, choose, car: () => now };
+  return { LIST, BODY, SIDE, LOGO, MODES, e, save, choose, car: () => now };
 })();
 
 /* ---- the head unit's cluster list ---- */

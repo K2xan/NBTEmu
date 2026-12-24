@@ -127,6 +127,17 @@
       </div>
 
       <div class="pane" id="pane-vehicle">
+        <div class="group"><div class="group-h">Car</div>
+          <div class="cars" id="carTiles"></div>
+          <div class="engs" id="carEngines"></div>
+          <div class="carsum"><b data-car="long">BMW 5 Series Touring (F11) 530d, diesel, 190 kW</b><div class="muted small" id="eqInfo"></div></div>
+          <div class="row"><label class="simr">Badge in the cluster <select class="sersel" id="eqLogo"></select></label></div>
+        </div>
+        <div class="group"><div class="group-h">Equipment <span class="muted small">(the cluster changes at once)</span></div>
+          <div class="row"><button class="btn" id="eqAll">Everything</button><button class="btn" id="eqNone">Nothing</button></div>
+          <div id="eqList"></div>
+          <div class="row"><label class="simr">Driving modes <select class="sersel" id="eqModes"></select></label></div>
+        </div>
         <div class="group"><div class="group-h">Power mode <span class="muted small">(SimplePowerMode to the HMI)</span></div>
           <div class="seg wide" id="powerSeg"><button data-v="3" class="on">Ignition on (3)</button><button data-v="4">Radio only (4)</button><button data-v="5">Cranking (5)</button></div>
           <div class="muted small">Mode 3 = all main menu entries; 4 = only Multimedia/Radio; 5 = restricted (as during engine start).</div>
@@ -136,9 +147,8 @@
             <button class="btn" data-cmd="TILT 8">Tilt left</button><button class="btn" data-cmd="TILT 2">Tilt right</button></div>
           <div class="row"><button class="btn" data-cmd="ROT 10">Rotate +10</button><button class="btn" data-cmd="ROT -10">Rotate −10</button></div>
         </div>
-        <div class="group"><div class="group-h">Car</div>
-          <dl class="kv"><dt>Model</dt><dd data-car="long">BMW 5 Series Touring (F11) 530d, diesel, 190 kW</dd><dt>Head unit</dt><dd>NBT (HU_NBT), firmware NBT_O16255A</dd>
-            <dt>Display</dt><dd>10.25″ 1280 × 480 (SA 609)</dd><dt>Coding</dt><dd>from the car's FA (emu/cars/f11_user.txt)</dd></dl>
+        <div class="group"><div class="group-h">Head unit</div>
+          <dl class="kv"><dt>Unit</dt><dd>NBT (HU_NBT), firmware NBT_O16255A</dd><dt>Display</dt><dd>10.25″ 1280 × 480 (SA 609)</dd><dt>Coding</dt><dd>F11, whichever car is chosen above</dd></dl>
         </div>
       </div>
 
@@ -170,14 +180,7 @@
           <div class="seg wide" id="simLane"><button data-v="0" class="on">No lane</button><button data-v="1">Lines</button><button data-v="2">Lane found</button><button data-v="3">Steering</button></div>
           <div class="row"><button class="btn" data-warnlvl="3">Collision: early</button><button class="btn" data-warnlvl="2">Collision: urgent</button></div>
           <div class="row"><label class="simr">Night vision <select class="sersel" id="simNivi"><option value="">nothing</option><option value="person">person</option><option value="animal">animal</option></select></label><span class="seg" id="simNiviPos"><button data-v="4">Left</button><button data-v="2" class="on">Middle</button><button data-v="6">Right</button></span><button class="btn" data-sim="niviNow">Danger</button></div>
-          <div class="muted small">The set speed is "Hold speed" above. Shows only what the car has (Equipment).</div>
-        </div>
-        <div class="group"><div class="group-h">Equipment <span class="muted small">(the cluster's coding, changes at once)</span></div>
-          <div class="row"><label class="simr">Car <select class="sersel" id="eqBody"></select></label><label class="simr">Engine <select class="sersel" id="eqEngine"></select></label>
-            <label class="simr">Badge <select class="sersel" id="eqLogo"></select></label></div>
-          <div class="muted small"><span id="eqInfo"></span> The head unit itself stays an F11.</div>
-          <div class="row"><label class="simr">Driving modes <select class="sersel" id="eqModes"></select></label></div>
-          <div class="eqlist" id="eqList"></div>
+          <div class="muted small">The set speed is "Hold speed" above. Shows only what the car has: tab <a class="link" data-tab="vehicle" id="toCar">Vehicle</a>.</div>
         </div>
         <div class="group"><div class="group-h">Any cluster signal <span class="muted small">(for development)</span></div>
           <div class="row"><input type="text" class="sersel sigin" id="sigName" list="sigNames" placeholder="signal name"><datalist id="sigNames"></datalist><input type="text" class="sersel mono" id="sigHex" size="14" placeholder="hex bytes"></div>

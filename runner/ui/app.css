@@ -131,3 +131,12 @@ body.full .display { flex: 1; display: grid; place-items: center; padding: 0; ba
 .eqlist { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; }
 .eqlist label { display: flex; gap: 6px; align-items: center; }
 .sigin { flex: 1; min-width: 0; }
+/* vehicle tab: the cars as tiles, their engines as buttons */
+.cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.cartile, .eng { border: 1px solid var(--line); border-radius: 10px; background: #1f1f22; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.cartile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; text-align: center; line-height: 1.25; }
+.cartile svg { width: 100%; max-width: 96px; height: auto; fill: #7d7d86; stroke: none; } .cartile circle { stroke: #1f1f22; stroke-width: 1.5; } .cartile:hover, .eng:hover { border-color: #6a6a73; } .cartile.on, .eng.on { border-color: var(--accent2); background: #e8620c26; } .cartile.on svg { fill: var(--accent2); }
+.cartile:focus-visible, .eng:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
+.engs { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; } .engw { display: flex; flex-wrap: wrap; gap: 6px; }
+.eng { display: flex; flex-direction: column; align-items: center; padding: 5px 11px; min-width: 62px; font-weight: 600; line-height: 1.25; } .eng span { font-weight: 400; font-size: 11px; color: var(--muted); }
+.carsum { border-top: 1px solid var(--line); padding-top: 10px; } .eqh { font-size: 12px; color: var(--muted); margin: 8px 0 5px; } .eqh:first-child { margin-top: 0; } #toCar { text-decoration: underline; }
