@@ -1,0 +1,35 @@
+# Bots answer new issues within seconds with a made-up "fix": a command that downloads and runs malware. This takes such commands out
+# of comments and issues by people who are not part of this project, and collapses the comment. Nothing else is changed.
+name: Comment guard
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  guard:
+    if: ${{ !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), (github.event.comment || github.event.issue).author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const c = context.payload.comment, i = context.payload.issue, body = (c || i).body || '';
+            const bad = [
+              /\b(iex|invoke-expression|irm|invoke-restmethod|iwr|invoke-webrequest|downloadstring|downloadfile|start-bitstransfer|frombase64string)\b/i,
+              /\b(mshta|certutil|bitsadmin|regsvr32|rundll32)(\.exe)?\s+\S/i,
+              /\b(powershell|pwsh)(\.exe)?\b.*\s-(e|en|enc|encodedcommand)\b/i,
+              /\b(curl|wget)\b.*\|\s*(sudo\s+)?(ba|z|da)?sh\b/i,
+            ];
+            let n = 0;
+            const text = body.split('\n').map(l => bad.some(r => r.test(l)) ? (n++, '`[command removed]`') : l).join('\n');
+            if (!n) return;
+            const note = '> [!WARNING]\n> A command was removed here automatically: it can download and run something. **Never run commands from strangers.** If you already did, scan your PC.\n\n';
+            const at = { owner: context.repo.owner, repo: context.repo.repo };
+            if (!c) return github.rest.issues.update({ ...at, issue_number: i.number, body: note + text });
+            await github.rest.issues.updateComment({ ...at, comment_id: c.id, body: note + text });
+            await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: SPAM }) { clientMutationId } }', { id: c.node_id });

@@ -21,7 +21,7 @@ def patch_startup(st,ss,ram_mb,args):
     # clocks of the processor's timer and of its cycle counter, in Hz (the NBT has 99750000 and 1600000000): Windows' virtual timer runs
     # at 200 MHz; runner/live.ps1 (Set-Clocks) enters the values of the PC at every start.  Half of it = time runs twice as fast while
     # starting; tests/live.sh sets it right afterwards (emu/src/emu-clock.c)
-    code=bytes.fromhex('c705709b2100')+struct.pack('<I',100000000)+bytes.fromhex('c705109c2100')+struct.pack('<I',1600000000)+b'\xc3'
+    code=bytes.fromhex('c705709b2100')+struct.pack('<I',int(os.environ.get('NBT_TIMER','100000000')))+bytes.fromhex('c705109c2100')+struct.pack('<I',1600000000)+b'\xc3'
     st[0x19d0:0x19d0+len(code)]=code
 def finish(st,ss,fs,out):
     st[6]&=~0x1c   # no compression

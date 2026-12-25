@@ -2,6 +2,7 @@
 # (runner/live.ps1).  Frames -> raw live disk (/dev/hd1) via emu-live; commands <- /dev/ser9 (QEMU COM2 tcp chardev).
 echo "== NBT emulator LIVE boot =="
 export PATH=/boot/bin:$PATH; emu-ioapic 11   # shared PCI interrupt line: level, not edge (lost interrupts froze USB/network)
+/boot/bin/emu-clock boot > /dev/null     # only with QEMU's own timer: fewer clock ticks (emu/src/emu-clock.c)
 pci-poulsbo &
 sleep 1
 devb-ahci-hb ahci blk cache=16m &

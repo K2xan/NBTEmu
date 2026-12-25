@@ -21,7 +21,7 @@ public static class NbtReport {
         string dir = Path.Combine(root, "logs"), live = Path.Combine(root, "runner", "live"); Directory.CreateDirectory(dir);
         string name = Path.Combine(dir, "NBTemu-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"), part = name + ".part";
         var files = new List<string>();
-        foreach (var f in new[] { "console.log", "console-stuck.log", "stuck.txt", "one-core.txt", "qemu.txt", "nbtemu-host.log", "serial-ser3.log", "serial-ser4.log", "hud.log" }) files.Add(Path.Combine(live, f));
+        foreach (var f in new[] { "console.log", "console-stuck.log", "stuck.txt", "one-core.txt", "qemu.txt", "qemu-first.txt", "nbtemu-host.log", "serial-ser3.log", "serial-ser4.log", "hud.log" }) files.Add(Path.Combine(live, f));
         files.Add(Path.Combine(root, "disk", "install.log"));
         using (var z = new ZipArchive(File.Create(part), ZipArchiveMode.Create)) {
             var list = new StringBuilder();

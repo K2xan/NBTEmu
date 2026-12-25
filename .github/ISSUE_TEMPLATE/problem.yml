@@ -3,7 +3,7 @@ description: Something does not work
 body:
   - type: markdown
     attributes:
-      value: "Do not attach BMW files, activation codes (FSC) or your VIN."
+      value: "Do not attach BMW files, activation codes (FSC) or your VIN. **Never run commands that strangers post in the comments:** bots post malware there as a \"fix\"."
   - type: textarea
     id: what
     attributes:

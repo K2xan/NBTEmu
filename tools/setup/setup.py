@@ -171,21 +171,24 @@ def ssh_key(x):
         subprocess.run([exe, '-q', '-t', 'rsa', '-b', '2048', '-m', 'PEM', '-N', '', '-C', 'nbtemu', '-f', k], check=True, creationflags=NOWIN, stdin=subprocess.DEVNULL)
     open(os.path.join(x, 'emu-ssh-keys'), 'w', newline='\n').write('environment="LD_LIBRARY_PATH=/boot/lib:/lib:/usr/lib:/opt/sys/lib",environment="PATH=/boot/bin:/bin:/usr/bin:/sbin:/usr/sbin:/opt/sys/bin" ' + open(k + '.pub').read())
 
-def make_disk(qemu, tar_name):
-    """a first boot of BMW's QNX formats the head unit's hard disk and unpacks the files onto it"""
+def make_disk(qemu, tar_name, soft=sys.getwindowsversion().build < 20348):
+    """a first boot of BMW's QNX formats the head unit's hard disk and unpacks the files onto it
+    soft: QEMU emulates the interrupt controller itself, see $Soft in runner/live.ps1"""
     disk, new, log, ifs = P('disk', 'nbt_sda.qcow2'), P('disk', 'new.qcow2'), P('disk', 'install.log'), P('disk', 'install.ifs')
     rel = lambda f: os.path.relpath(f, ROOT)       # QEMU splits some options at spaces and commas: only give it names inside our folder
     os.makedirs(P('disk'), exist_ok=True)
     for f in (new, log):
         if os.path.exists(f): os.remove(f)
-    run_py(P('tools', 'build', 'img_shell.py'), ifs, P('tests', 'install.sh'), env={'NBT_CPUS': '1', 'NBT_EXTRA': P('tools', 'build', 'no-extra-files')})
+    run_py(P('tools', 'build', 'img_shell.py'), ifs, P('tests', 'install.sh'), env={'NBT_CPUS': '1', 'NBT_TIMER': '1000000000' if soft else '100000000', 'NBT_EXTRA': P('tools', 'build', 'no-extra-files')})
     subprocess.run([os.path.join(os.path.dirname(qemu), 'qemu-img.exe'), 'create', '-q', '-f', 'qcow2', new, '3G'], check=True, creationflags=NOWIN)
     with open(tar_name, 'ab') as h: h.write(b'\0' * (-h.tell() % 1048576))
-    a = [qemu, '-M', 'pc', '-cpu', 'Penryn', '-m', '512', '-display', 'none', '-no-reboot', '-accel', 'whpx', '-kernel', os.path.join('boot', 'stub.elf'), '-initrd', rel(ifs),
+    a = [qemu, '-M', 'pc', '-cpu', 'Penryn', '-m', '512', '-display', 'none', '-no-reboot', '-accel', 'whpx,kernel-irqchip=off' if soft else 'whpx', '-kernel', os.path.join('boot', 'stub.elf'), '-initrd', rel(ifs),
          '-drive', 'file=%s,if=none,id=d0,format=qcow2,cache=unsafe' % rel(new), '-device', 'ahci,id=ahci', '-device', 'ide-hd,drive=d0,bus=ahci.0',
          '-drive', 'file=%s,if=none,id=d1,format=raw,snapshot=on' % rel(tar_name), '-device', 'ide-hd,drive=d1,bus=ahci.1', '-serial', 'file:' + rel(log), '-monitor', 'none', '-net', 'none']
     err = open(P('disk', 'qemu.txt'), 'wb'); p = subprocess.Popen(a, cwd=ROOT, stdout=err, stderr=err, stdin=subprocess.DEVNULL, creationflags=NOWIN)
-    size = os.path.getsize(tar_name); t0 = last = time.time(); old = 0
+    try: ctypes.windll.kernel32.SetProcessInformation(ctypes.c_void_p(int(p._handle)), 4, (ctypes.c_int * 3)(1, 5, 0), 12)     # the exact clock, see Set-ExactClock in runner/live.ps1
+    except (AttributeError, OSError): pass
+    size = os.path.getsize(tar_name); t0 = last = time.time(); old = 0; again = False
     try:
         while True:
             time.sleep(0.5); s = open(log, 'rb').read().decode('latin1') if os.path.exists(log) else ''
@@ -194,14 +197,21 @@ def make_disk(qemu, tar_name):
             if 'INSTALL_FAILED' in s: raise Fail('the head unit disk could not be made:\n' + s[-800:])
             if p.poll() is not None:
                 e = open(P('disk', 'qemu.txt'), 'rb').read().decode('latin1')[-600:].strip()
+                if not soft and 'nested virtualization' in e: again = True; break       # Windows 11 21H2
                 raise Fail('QEMU stopped: ' + e + ('\nIs the Windows feature "Windows Hypervisor Platform" on?' if 'WHP' in e.upper() else ''))
             if now != old: old = now; last = time.time()
             if time.time() - last > 120 or time.time() - t0 > 1800: raise Fail('no progress while making the head unit disk:\n' + s[-800:])
     finally:
         if p.poll() is None: p.kill()
         p.wait(); err.close()
+    if again: say('  Windows cannot do nested virtualization: trying without'); return make_disk(qemu, tar_name, True)
     if os.path.exists(P('disk', 'mods.qcow2')): os.replace(P('disk', 'mods.qcow2'), P('disk', 'mods-old.qcow2'))   # belongs to the old disk
-    os.replace(new, disk); os.remove(ifs)
+    for n in range(20):
+        try: os.replace(new, disk); break
+        except PermissionError:                    # something still reads it, such as a virus scanner
+            if n == 19: raise
+            time.sleep(0.5)
+    os.remove(ifs)
 
 def cluster(folder):
     d = P('kombi', 'data'); os.makedirs(d, exist_ok=True); maps = []; shutil.copyfile(P('kombi', 'start.sig'), os.path.join(d, 'start.sig'))

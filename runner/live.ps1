@@ -29,6 +29,9 @@ $hdd = if ($Clean -or -not (Test-Path $mods)) { 'file=disk\nbt_sda.qcow2,if=none
        else { 'file=disk\mods.qcow2,if=none,id=d0,format=qcow2' }
 # Two processor cores, unless this PC needed one before (see Wait-Start): delete runner\live\one-core.txt to try two again.
 $OneFile = Join-Path $Live 'one-core.txt'; $Ifs1 = Join-Path $Live 'nbt_live1.ifs'; $One = Test-Path $OneFile
+# $Soft: QEMU emulates the interrupt controller itself (kernel-irqchip=off) instead of Windows.  Needed on Windows 11 21H2, where QEMU
+# stops with "Failed to enable nested virtualization" (see Wait-Start); on Windows 10 QEMU does it by itself.  It cannot start a second core.
+$Soft = [Environment]::OSVersion.Version.Build -lt 20348; if ($Soft) { $One = $true }
 # The head unit counts its time with the processor's timer: enter this PC's real clocks into the boot image (tools/build/build.py has
 # the place).  The timer gets half its real speed: time runs twice as fast while BMW's software starts with its many fixed waiting
 # times, then tests/live.sh sets it right (emu-clock).
@@ -38,6 +41,7 @@ function Set-Clocks {
     $timer = [uint64]0; $cpu = [uint64]0; $n = [uint32]0
     if ($w::WHvGetCapability(0x1005, [ref]$timer, 8, [ref]$n) -ne 0 -or $timer -lt 1000000 -or $timer -gt 4294967295) { $timer = [uint64]200000000 }
     if ($w::WHvGetCapability(0x1004, [ref]$cpu, 8, [ref]$n) -ne 0 -or $cpu -lt 100000000 -or $cpu -gt 4294967295) { $cpu = [uint64]0 }
+    if ($script:Soft) { $timer = [uint64]1000000000 }          # QEMU's own timer runs at 1 GHz
     $b = [IO.File]::ReadAllBytes($Ifs); $ss = [BitConverter]::ToInt32($b, 0x20); $t = [Text.Encoding]::GetEncoding(28591).GetString($b, 0, $ss)
     $i = $t.IndexOf([string]::Join('', [char[]](0xc7, 0x05, 0x70, 0x9b, 0x21, 0x00)), [StringComparison]::Ordinal); if ($i -lt 0 -or $i % 4) { return }
     $sum = [long][BitConverter]::ToUInt32($b, $ss - 4); $new = $false
@@ -79,10 +83,20 @@ $qargs = @('-M','pc','-cpu','Penryn','-m','512','-smp','2','-display','none','-n
   '-qmp','tcp:127.0.0.1:5557,server=on,wait=off',
   '-monitor','none')
 $QemuExe = $Qemu
+# Windows 11 gives programs without a visible window a coarse clock (64 instead of 1000 ticks a second), at any moment: SSH was four times
+# slower on some starts, and with $Soft the head unit's time nearly stood still.  This asks for the exact clock (Windows 10: no effect).
+function Set-ExactClock($p) {
+  try {
+    if (-not $script:Pt) { $script:Pt = Add-Type -PassThru -Name Pt -Namespace Nbt -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool SetProcessInformation(IntPtr p, int c, int[] i, int n);' }
+    [void]$script:Pt::SetProcessInformation($p.Handle, 4, [int[]](1, 5, 0), 12)     # ProcessPowerThrottling: neither slow execution nor a coarse clock
+  } catch { Write-Host "exact clock: $_" }
+}
 function Start-HeadUnit {
-  $a = $qargs
+  $a = $qargs; Set-Clocks
+  if ($script:Soft) { $a = $a -replace '^whpx$', 'whpx,kernel-irqchip=off' }
   if ($script:One) { New-OneCoreImage; $a = $a -replace '^2$', '1' -replace 'nbt_live\.ifs$', 'nbt_live1.ifs' }
-  Start-Process -FilePath $QemuExe -ArgumentList $a -WorkingDirectory $Root -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $Live 'qemu.txt')
+  $p = Start-Process -FilePath $QemuExe -ArgumentList $a -WorkingDirectory $Root -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $Live 'qemu.txt')
+  Set-ExactClock $p; $p
 }
 function Read-Console { try { $f = [IO.File]::Open((Join-Path $Live 'console.log'), 'Open', 'Read', 'ReadWrite'); try { (New-Object IO.StreamReader($f)).ReadToEnd() } finally { $f.Close() } } catch { '' } }
 # what both cores are doing, for finding out why a PC gets stuck -> runner\live\stuck.txt
@@ -107,6 +121,10 @@ function Wait-Start {
     elseif (((Get-Date) - $script:T0).TotalSeconds -gt 40) { return }
     Start-Sleep -Milliseconds 100
   }
+  if ($script:qemu.HasExited -and -not $script:Soft -and "$(Get-Content (Join-Path $Live 'qemu.txt') -Raw -ErrorAction SilentlyContinue)" -match 'nested virtualization') {
+    Copy-Item (Join-Path $Live 'qemu.txt') (Join-Path $Live 'qemu-first.txt') -Force
+    $script:Soft = $script:One = $true; $script:T0 = Get-Date; $script:qemu = Start-HeadUnit; Wait-Start; return
+  }
   if ($script:qemu.HasExited -or $script:One) { return }
   Save-Stuck; Copy-Item (Join-Path $Live 'console.log') (Join-Path $Live 'console-stuck.log') -Force
   Stop-Process -Id $script:qemu.Id -Force; $script:qemu.WaitForExit(); $script:One = $true
@@ -116,7 +134,6 @@ function Wait-Start {
 Remove-Item (Join-Path $Live 'console.log') -ErrorAction SilentlyContinue      # the old one says nothing about this start
 # if anything below fails: stop what was started, or NBTemu.exe waits for it and never shows the error
 trap { foreach ($x in $kombi, $qemu) { if ($x -and -not $x.HasExited) { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } }; break }
-Set-Clocks
 $T0 = Get-Date; $qemu = Start-HeadUnit
 
 # Windows' ssh.exe refuses the login key when other users of this PC may read it, as in a folder like C:\NBTemu: only this user, SYSTEM and Administrators
@@ -125,6 +142,7 @@ if (Test-Path $key) { & "$env:SystemRoot\System32\icacls.exe" $key /inheritance:
 
 # BMW's instrument cluster + head-up display software (kombi\), shown in the window's cluster card
 $kombi = & (Join-Path $Root 'kombi\start.ps1')
+foreach ($x in $kombi, (Get-Process -Id $PID)) { if ($x) { Set-ExactClock $x } }
 
 # Window: the WebView2 interface (NbtHost.cs + runner\ui) when the WebView2 SDK DLLs are in runner\webview2,
 # else (or with -Classic) the old WinForms viewer (NbtLive.cs).  Both share NbtUsb.cs (USB sticks, sound, AUX).
